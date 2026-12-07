@@ -1,0 +1,44 @@
+# ===== Général =====
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+
+# ===== IDE =====
+.idea/
+*.iml
+.vscode/
+*.swp
+
+# ===== Secrets / configuration locale =====
+.env
+.env.*
+!.env.example
+backend/src/main/resources/application-local.properties
+backend/src/main/resources/application-local.yml
+
+# ===== Back-end (Java / Spring Boot / Maven) =====
+backend/target/
+backend/build/
+*.class
+*.jar
+!backend/.mvn/wrapper/maven-wrapper.jar
+
+# ===== Front-end (React / Node) =====
+frontend/node_modules/
+frontend/dist/
+frontend/build/
+frontend/.vite/
+npm-debug.log*
+yarn-error.log*
+
+# ===== Module IA (Python) =====
+ia-module/venv/
+ia-module/.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# ===== Fichiers importés (CV des candidats) =====
+uploads/
+backend/uploads/

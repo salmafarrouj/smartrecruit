@@ -1,0 +1,348 @@
+' =====================================================================
+'  SmartRecruit – Diagrammes UML (équipe CodeVision)
+'  Ouvrir dans PlantUML (planttext.com, plugin VS Code ou IntelliJ).
+'  Chaque bloc @startuml ... @enduml produit un diagramme.
+' =====================================================================
+
+@startuml 01_cas_utilisation
+left to right direction
+skinparam monochrome true
+skinparam shadowing false
+skinparam actorStyle default
+
+actor "Utilisateur" as U
+actor "Candidat" as C
+actor "Recruteur" as R
+actor "Administrateur" as A
+actor "Module IA (Python)" as IA <<système>>
+
+C -|> U
+R -|> U
+A -|> U
+
+rectangle SmartRecruit {
+  usecase "S'authentifier" as UC_Auth
+  usecase "Réinitialiser le mot de passe" as UC_Reset
+  usecase "Gérer son profil" as UC_Profil
+  usecase "Se déconnecter" as UC_Logout
+
+  usecase "Créer un compte" as UC_Compte
+  usecase "Importer son CV (PDF)" as UC_CV
+  usecase "Analyser le CV\n(extraction des compétences)" as UC_Analyse
+  usecase "Rechercher des offres" as UC_Rech
+  usecase "Filtrer les offres\n(localisation, compétences)" as UC_Filtre
+  usecase "Consulter le détail d'une offre" as UC_Detail
+  usecase "Postuler à une offre" as UC_Postuler
+  usecase "Suivre ses candidatures" as UC_Suivi
+  usecase "Consulter son tableau de bord" as UC_TbC
+
+  usecase "Renseigner le profil entreprise" as UC_Ent
+  usecase "Publier une offre" as UC_Pub
+  usecase "Modifier / supprimer une offre" as UC_Modif
+  usecase "Consulter les candidatures reçues" as UC_Cand
+  usecase "Consulter le CV du candidat" as UC_CvR
+  usecase "Changer le statut d'une candidature" as UC_Statut
+  usecase "Visualiser le score de matching" as UC_Score
+  usecase "Calculer le score de matching" as UC_Calc
+  usecase "Consulter son tableau de bord" as UC_TbR
+
+  usecase "Gérer les comptes utilisateurs" as UC_Comptes
+  usecase "Désactiver un compte" as UC_Desact
+  usecase "Consulter les statistiques" as UC_Stats
+}
+
+U --> UC_Auth
+U --> UC_Profil
+U --> UC_Logout
+UC_Reset .> UC_Auth : <<extend>>
+
+C --> UC_Compte
+C --> UC_CV
+C --> UC_Rech
+C --> UC_Detail
+C --> UC_Postuler
+C --> UC_Suivi
+C --> UC_TbC
+UC_CV .> UC_Analyse : <<include>>
+UC_Filtre .> UC_Rech : <<extend>>
+
+R --> UC_Compte
+R --> UC_Ent
+R --> UC_Pub
+R --> UC_Modif
+R --> UC_Cand
+R --> UC_Statut
+R --> UC_Score
+R --> UC_TbR
+UC_CvR .> UC_Cand : <<extend>>
+UC_Score .> UC_Calc : <<include>>
+
+A --> UC_Comptes
+A --> UC_Stats
+UC_Desact .> UC_Comptes : <<extend>>
+
+UC_Analyse -- IA
+UC_Calc -- IA
+@enduml
+
+
+@startuml 02_classes
+skinparam monochrome true
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+hide circle
+
+abstract class Utilisateur {
+  - id : Long
+  - nom : String
+  - prenom : String
+  - email : String
+  - motDePasse : String
+  - role : Role
+  - actif : boolean
+  - dateCreation : LocalDateTime
+  + seConnecter() : String
+  + seDeconnecter() : void
+  + modifierProfil() : void
+}
+
+class Administrateur {
+  + gererComptes() : void
+  + desactiverCompte(u : Utilisateur) : void
+  + consulterStatistiques() : Map
+}
+
+class Candidat {
+  - telephone : String
+  - ville : String
+  - niveauEtude : String
+  - formation : String
+  - anneesExperience : int
+  + importerCV(fichier : File) : CV
+  + rechercherOffres(motCle : String) : List<Offre>
+  + postuler(o : Offre) : Candidature
+}
+
+class Recruteur {
+  - poste : String
+  - telephone : String
+  + publierOffre(o : Offre) : void
+  + consulterCandidatures(o : Offre) : List
+  + changerStatut(c : Candidature, s : StatutCandidature)
+}
+
+class Entreprise {
+  - id : Long
+  - nom : String
+  - secteur : String
+  - adresse : String
+  - siteWeb : String
+  - description : String
+}
+
+class CV {
+  - id : Long
+  - nomFichier : String
+  - cheminFichier : String
+  - dateImport : LocalDateTime
+  - texteExtrait : String
+  + extraireTexte() : String
+}
+
+class Competence {
+  - id : Long
+  - nom : String
+  - categorie : String
+}
+
+class Offre {
+  - id : Long
+  - titre : String
+  - description : String
+  - experienceRequise : int
+  - localisation : String
+  - typeContrat : TypeContrat
+  - datePublication : LocalDate
+  - dateLimite : LocalDate
+  + estExpiree() : boolean
+}
+
+class Candidature {
+  - id : Long
+  - datePostulation : LocalDateTime
+  - statut : StatutCandidature
+  - lettreMotivation : String
+  + changerStatut(s : StatutCandidature) : void
+}
+
+class Matching {
+  - id : Long
+  - score : double
+  - competencesCorrespondantes : String
+  - competencesManquantes : String
+  - dateCalcul : LocalDateTime
+  + calculerScore() : double
+}
+
+enum Role {
+  ADMIN
+  RECRUTEUR
+  CANDIDAT
+}
+
+enum StatutCandidature {
+  EN_ATTENTE
+  EN_COURS_ANALYSE
+  PRESELECTIONNEE
+  ENTRETIEN
+  ACCEPTEE
+  REFUSEE
+}
+
+enum TypeContrat {
+  CDI
+  CDD
+  STAGE
+  ALTERNANCE
+  FREELANCE
+}
+
+Utilisateur <|-- Administrateur
+Utilisateur <|-- Candidat
+Utilisateur <|-- Recruteur
+
+Recruteur "0..*" -- "1" Entreprise : appartient à >
+Candidat "1" *-- "0..1" CV
+Candidat "1" -- "0..*" Candidature : dépose >
+Candidat "0..*" -- "0..*" Competence : possède >
+Offre "0..*" -- "1..*" Competence : exige >
+Recruteur "1" -- "0..*" Offre : publie >
+Candidature "0..*" -- "1" Offre : concerne >
+Candidature "1" *-- "0..1" Matching
+
+Utilisateur ..> Role : <<use>>
+Offre ..> TypeContrat : <<use>>
+Candidature ..> StatutCandidature : <<use>>
+@enduml
+
+
+@startuml 03_sequence_connexion
+skinparam monochrome true
+skinparam shadowing false
+autonumber
+title Connexion
+actor Utilisateur as U
+participant "Interface\nSmartRecruit" as I
+participant "Serveur\n(Back-end)" as S
+database "Base de données" as DB
+
+U -> I : saisir email et mot de passe
+activate I
+I -> S : envoyer les identifiants
+activate S
+S -> DB : chercher l'utilisateur
+DB --> S : données de l'utilisateur
+S -> S : vérifier le mot de passe
+alt identifiants corrects
+  S -> S : générer le token (JWT)
+  S --> I : connexion réussie + rôle
+  I --> U : afficher le tableau de bord
+else identifiants incorrects
+  S --> I : erreur
+  I --> U : afficher « identifiants incorrects »
+end
+deactivate S
+deactivate I
+@enduml
+
+
+@startuml 04_sequence_publication_offre
+skinparam monochrome true
+skinparam shadowing false
+autonumber
+title Publier une offre
+actor Recruteur as U
+participant "Interface\nSmartRecruit" as I
+participant "Serveur\n(Back-end)" as S
+database "Base de données" as DB
+
+U -> I : remplir le formulaire de l'offre
+U -> I : cliquer sur « Publier »
+activate I
+I -> S : envoyer l'offre
+activate S
+S -> S : vérifier les informations
+alt informations valides
+  S -> DB : enregistrer l'offre
+  DB --> S : offre enregistrée
+  S --> I : succès
+  I --> U : afficher « Offre publiée »
+else informations manquantes ou invalides
+  S --> I : erreur
+  I --> U : afficher le message d'erreur
+end
+deactivate S
+deactivate I
+@enduml
+
+
+@startuml 05_sequence_candidature
+skinparam monochrome true
+skinparam shadowing false
+autonumber
+title Postuler à une offre
+actor Candidat as U
+participant "Interface\nSmartRecruit" as I
+participant "Serveur\n(Back-end)" as S
+database "Base de données" as DB
+
+U -> I : consulter une offre
+U -> I : cliquer sur « Postuler »
+activate I
+I -> S : envoyer la candidature
+activate S
+S -> DB : vérifier si déjà postulé
+DB --> S : résultat
+alt pas encore postulé
+  S -> DB : enregistrer la candidature (En attente)
+  DB --> S : candidature enregistrée
+  S --> I : succès
+  I --> U : afficher « Candidature envoyée »
+else déjà postulé
+  S --> I : erreur
+  I --> U : afficher « Vous avez déjà postulé »
+end
+deactivate S
+deactivate I
+@enduml
+
+
+@startuml 06_sequence_matching
+skinparam monochrome true
+skinparam shadowing false
+autonumber
+title Calculer le score de matching
+actor Recruteur as U
+participant "Interface\nSmartRecruit" as I
+participant "Serveur\n(Back-end)" as S
+participant "Module IA" as IA
+database "Base de données" as DB
+
+U -> I : ouvrir une candidature
+activate I
+I -> S : demander le score
+activate S
+S -> DB : récupérer le CV et l'offre
+DB --> S : CV + compétences demandées
+S -> IA : analyser le CV
+activate IA
+IA -> IA : extraire les compétences du CV
+IA -> IA : comparer avec l'offre
+IA --> S : score (ex. 75 %)
+deactivate IA
+S -> DB : enregistrer le score
+S --> I : score + compétences
+deactivate S
+I --> U : afficher le score
+deactivate I
+@enduml
