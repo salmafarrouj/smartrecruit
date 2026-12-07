@@ -90,30 +90,32 @@ Format : `type: description courte`
 - PostgreSQL 15+
 - Python 3.10+
 
-### Lancement (à compléter)
+### Lancement
 
 ```bash
-# Back-end
+# 1. Back-end (port 8080) – créer d'abord la base PostgreSQL "smartrecruit"
 cd backend
-./mvnw spring-boot:run
+mvn spring-boot:run
 
-# Front-end
+# 2. Front-end (port 5173)
 cd frontend
 npm install
 npm run dev
 
-# Module IA
+# 3. Module IA (port 8000)
 cd ia-module
 pip install -r requirements.txt
-python app.py
+uvicorn app:app --reload --port 8000
 ```
+
+Le détail de chaque partie est dans son propre README (`backend/`, `frontend/`, `ia-module/`).
 
 ## Avancement
 
 | Sprint | Contenu | État |
 |---|---|---|
 | 1 | Analyse des besoins et cahier des charges | ✅ Terminé |
-| 2 | Conception UML, dépôt Git, préparation | 🔄 En cours |
+| 2 | Conception UML, dépôt Git, structure du projet | 🔄 En cours |
 | 3 | Authentification et gestion des utilisateurs | ⏳ À venir |
 | 4 | Gestion des offres d'emploi | ⏳ À venir |
 | 5 | Gestion des candidatures | ⏳ À venir |
