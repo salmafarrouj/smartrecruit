@@ -1,7 +1,15 @@
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext.jsx'
 
-const ESPACE = { CANDIDAT: '/candidat', RECRUTEUR: '/recruteur', ADMIN: '/admin' }
+// Liens affichés selon le rôle de l'utilisateur connecté
+const LIENS = {
+  CANDIDAT: [{ to: '/candidat', texte: 'Mon espace' }],
+  RECRUTEUR: [
+    { to: '/recruteur', texte: 'Mon espace' },
+    { to: '/recruteur/offres/nouvelle', texte: 'Publier une offre' },
+  ],
+  ADMIN: [{ to: '/admin', texte: 'Administration' }],
+}
 
 export default function Navbar() {
   const { session, logout } = useAuth()
@@ -14,18 +22,21 @@ export default function Navbar() {
 
   return (
     <header className="navbar">
-      <Link to="/" className="logo">SmartRecruit</Link>
+      <Link to="/" className="logo">Smart<span>Recruit</span></Link>
       <nav>
-        <Link to="/offres">Offres</Link>
+        <NavLink to="/offres" end>Offres</NavLink>
         {session ? (
           <>
-            <Link to={ESPACE[session.role] || '/'}>Mon espace</Link>
-            <button onClick={deconnexion}>Se déconnecter</button>
+            {(LIENS[session.role] || []).map((l) => (
+              <NavLink key={l.to} to={l.to} end>{l.texte}</NavLink>
+            ))}
+            <span className="utilisateur">{session.email}</span>
+            <button className="btn-secondaire btn-petit" onClick={deconnexion}>Se déconnecter</button>
           </>
         ) : (
           <>
-            <Link to="/login">Connexion</Link>
-            <Link to="/register">Inscription</Link>
+            <NavLink to="/login">Connexion</NavLink>
+            <Link to="/register" className="btn btn-petit">Inscription</Link>
           </>
         )}
       </nav>
