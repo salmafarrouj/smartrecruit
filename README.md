@@ -1,5 +1,7 @@
 # SmartRecruit – Plateforme intelligente de gestion du recrutement
 
+[![CI](https://github.com/salmafarrouj/smartrecruit/actions/workflows/ci.yml/badge.svg)](https://github.com/salmafarrouj/smartrecruit/actions/workflows/ci.yml)
+
 Projet de Fin d'Année (PFA) 2026–2027 – EMSI
 **Équipe CodeVision** : Salma Souit · Salma Farrouj
 
@@ -27,6 +29,7 @@ Un module d'IA analysera les CV et calculera un **score de correspondance** entr
 | Base de données | PostgreSQL |
 | Intelligence artificielle | Python |
 | Conception / versionnement | UML (PlantUML), Git, GitHub |
+| DevOps | Docker, Docker Compose, GitHub Actions (CI/CD) |
 
 ## Structure du dépôt
 
@@ -35,8 +38,11 @@ smartrecruit/
 ├── frontend/     # Application React.js
 ├── backend/      # API Spring Boot
 ├── ia-module/    # Module Python : analyse des CV et matching
+├── .github/workflows/   # Pipelines CI/CD (GitHub Actions)
+├── docker-compose.yml   # Lance toute l'application avec Docker
 └── docs/
     ├── Cahier_des_charges_SmartRecruit.pdf
+    ├── devops.md # Processus DevOps
     └── uml/      # Diagrammes UML (PNG + code PlantUML)
 ```
 
@@ -79,7 +85,24 @@ Format : `type: description courte`
 - `refactor:` amélioration du code sans changement de comportement
 - `test:` ajout ou modification de tests
 
+## DevOps
+
+- **CI** : à chaque push ou pull request, GitHub Actions compile et teste le backend, le frontend et le module IA.
+- **CD** : à chaque fusion dans `main`, les images Docker sont publiées sur GitHub Container Registry.
+- **Docker Compose** : toute l'application (PostgreSQL, API, front-end, module IA) se lance en une commande.
+
+Détails : [docs/devops.md](docs/devops.md)
+
 ## Installation et lancement
+
+### Avec Docker (le plus simple)
+
+```bash
+docker compose up --build
+```
+
+Front-end : http://localhost:5173 · API : http://localhost:8080/api/health · Module IA : http://localhost:8000/docs
+
 
 > Cette section sera complétée au fur et à mesure du développement (sprints 3 à 8).
 
@@ -90,7 +113,7 @@ Format : `type: description courte`
 - PostgreSQL 15+
 - Python 3.10+
 
-### Lancement
+### Sans Docker
 
 ```bash
 # 1. Back-end (port 8080) – créer d'abord la base PostgreSQL "smartrecruit"

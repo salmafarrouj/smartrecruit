@@ -1,0 +1,37 @@
+# Déploiement continu : quand du code arrive sur main,
+# les images Docker sont construites et publiées sur GitHub Container Registry (ghcr.io).
+name: CD
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publier-images:
+    name: Publier l'image ${{ matrix.service }}
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service: [backend, frontend, ia-module]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Connexion à GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Construire et publier l'image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./${{ matrix.service }}
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/smartrecruit-${{ matrix.service }}:latest
+            ghcr.io/${{ github.repository_owner }}/smartrecruit-${{ matrix.service }}:${{ github.sha }}
