@@ -1,0 +1,55 @@
+# Lance toute l'application SmartRecruit : docker compose up --build
+#   Front-end : http://localhost:5173
+#   API       : http://localhost:8080/api/health
+#   Module IA : http://localhost:8000/docs
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: smartrecruit-db
+    environment:
+      POSTGRES_DB: smartrecruit
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d smartrecruit"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    container_name: smartrecruit-backend
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/smartrecruit
+      DB_USERNAME: postgres
+      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  ia-module:
+    build: ./ia-module
+    container_name: smartrecruit-ia
+    ports:
+      - "8000:8000"
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: http://localhost:8080/api
+    container_name: smartrecruit-frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+
+volumes:
+  pgdata:
