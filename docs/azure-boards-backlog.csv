@@ -1,0 +1,38 @@
+﻿ID,Work Item Type,Title 1,Title 2,Tags,Description
+,Epic,Analyse et conception,,Sprint 1;Sprint 2,
+,User Story,,Rédiger le cahier des charges,Sprint 1,"Analyse des besoins, acteurs, fonctionnalités et planning."
+,User Story,,Réaliser le diagramme de cas d'utilisation,Sprint 2,"Acteurs (candidat, recruteur, administrateur, module IA) et cas d'utilisation."
+,User Story,,Réaliser le diagramme de classes,Sprint 2,"Classes, associations, compositions et énumérations."
+,User Story,,Réaliser les diagrammes de séquence,Sprint 2,"Connexion, publication d'une offre, candidature, matching."
+,User Story,,Créer le dépôt GitHub et les branches,Sprint 2,"Dépôt, branches main/develop, README, .gitignore."
+,User Story,,"Préparer la structure backend, frontend et module IA",Sprint 2,"Projet Spring Boot, projet React, module Python."
+,User Story,,Mettre en place la CI/CD et Docker,Sprint 2,"GitHub Actions, Azure Pipelines, Dockerfiles, docker-compose."
+,Epic,Authentification et utilisateurs,,Sprint 3,
+,User Story,,"En tant que candidat, je veux créer un compte",Sprint 3,"Inscription avec nom, prénom, email et mot de passe."
+,User Story,,"En tant que recruteur, je veux créer un compte avec mon entreprise",Sprint 3,Inscription recruteur liée à une entreprise.
+,User Story,,"En tant qu'utilisateur, je veux me connecter",Sprint 3,"Connexion par email et mot de passe, génération d'un token JWT."
+,User Story,,"En tant qu'utilisateur, je veux accéder uniquement à mon espace",Sprint 3,"Autorisations selon le rôle : candidat, recruteur, administrateur."
+,User Story,,"En tant qu'utilisateur, je veux modifier mon profil",Sprint 3,Modification des informations personnelles.
+,Epic,Gestion des offres d'emploi,,Sprint 4,
+,User Story,,"En tant que recruteur, je veux publier une offre",Sprint 4,"Titre, description, compétences, expérience, localisation, contrat, date limite."
+,User Story,,"En tant que recruteur, je veux modifier ou supprimer mes offres",Sprint 4,Gestion des offres publiées.
+,User Story,,"En tant que candidat, je veux rechercher et filtrer les offres",Sprint 4,"Recherche par mot-clé, filtres par ville et type de contrat."
+,User Story,,"En tant que candidat, je veux consulter le détail d'une offre",Sprint 4,Page de détail avec les compétences demandées.
+,Epic,Gestion des candidatures,,Sprint 5,
+,User Story,,"En tant que candidat, je veux importer mon CV en PDF",Sprint 5,Import d'un CV PDF de 5 Mo maximum.
+,User Story,,"En tant que candidat, je veux postuler à une offre",Sprint 5,Candidature avec le statut En attente ; pas de double candidature.
+,User Story,,"En tant que recruteur, je veux consulter les candidatures reçues",Sprint 5,"Liste des candidatures par offre, avec le CV."
+,User Story,,"En tant que recruteur, je veux changer le statut d'une candidature",Sprint 5,"En attente, présélectionnée, entretien, acceptée, refusée."
+,Epic,Tableaux de bord,,Sprint 6,
+,User Story,,"En tant que candidat, je veux suivre mes candidatures",Sprint 6,Tableau de bord candidat avec les statuts.
+,User Story,,"En tant que recruteur, je veux voir les statistiques de mes offres",Sprint 6,"Nombre d'offres, de candidatures, score moyen."
+,User Story,,"En tant qu'administrateur, je veux gérer les comptes",Sprint 6,"Liste, recherche, désactivation et réactivation des comptes."
+,User Story,,"En tant qu'administrateur, je veux consulter les statistiques",Sprint 6,Statistiques générales de la plateforme.
+,Epic,Intelligence artificielle,,Sprint 7,
+,User Story,,Extraire le texte et les compétences d'un CV,Sprint 7,Lecture du PDF et identification des compétences.
+,User Story,,Calculer le score de matching CV / offre,Sprint 7,Score = compétences correspondantes / compétences demandées.
+,User Story,,"En tant que recruteur, je veux voir le score et les compétences manquantes",Sprint 7,"Affichage du score, des compétences correspondantes et manquantes."
+,Epic,"Tests, déploiement et soutenance",,Sprint 8,
+,User Story,,Tester les parcours utilisateurs,Sprint 8,"Tests backend, frontend et parcours complets."
+,User Story,,Déployer l'application sur Azure,Sprint 8,"PostgreSQL, App Service, Static Web Apps."
+,User Story,,Rédiger le rapport et préparer la soutenance,Sprint 8,"Documentation technique, rapport final, présentation."
