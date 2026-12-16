@@ -1,0 +1,108 @@
+# Azure Pipelines – SmartRecruit
+# CI : compilation et tests à chaque push sur main / develop et à chaque pull request.
+# CD : déploiement sur Azure à chaque push sur main (backend -> App Service, frontend -> Static Web Apps).
+
+trigger:
+  branches:
+    include: [main, develop]
+
+pr:
+  branches:
+    include: [main, develop]
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  # Groupe de variables créé dans Pipelines > Library (voir docs/azure.md)
+  - group: smartrecruit-azure
+
+stages:
+  # ---------------------------------------------------------------- CI
+  - stage: CI
+    displayName: Intégration continue
+    jobs:
+      - job: Backend
+        displayName: Backend (Spring Boot)
+        steps:
+          - task: JavaToolInstaller@1
+            inputs:
+              versionSpec: '17'
+              jdkArchitectureOption: x64
+              jdkSourceOption: PreInstalled
+          - script: mvn -B verify
+            workingDirectory: backend
+            displayName: Compiler et lancer les tests
+          - task: PublishTestResults@2
+            condition: succeededOrFailed()
+            inputs:
+              testResultsFormat: JUnit
+              testResultsFiles: 'backend/target/surefire-reports/*.xml'
+            displayName: Publier les résultats des tests
+          - publish: backend/target
+            artifact: backend
+            displayName: Publier le JAR
+
+      - job: Frontend
+        displayName: Frontend (React)
+        steps:
+          - task: NodeTool@0
+            inputs:
+              versionSpec: '22.x'
+          - script: |
+              npm ci
+              npm run lint
+              npm run build
+            workingDirectory: frontend
+            displayName: Installer, vérifier et construire
+            env:
+              VITE_API_URL: $(VITE_API_URL)
+          - publish: frontend/dist
+            artifact: frontend
+            displayName: Publier le build
+
+      - job: IA
+        displayName: Module IA (Python)
+        steps:
+          - task: UsePythonVersion@0
+            inputs:
+              versionSpec: '3.12'
+          - script: |
+              pip install -r requirements.txt pytest
+              pytest -v
+            workingDirectory: ia-module
+            displayName: Lancer les tests
+
+  # ---------------------------------------------------------------- CD
+  - stage: Deploiement
+    displayName: Déploiement sur Azure
+    dependsOn: CI
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    jobs:
+      - job: Backend
+        displayName: Backend -> Azure App Service
+        steps:
+          - checkout: none
+          - download: current
+            artifact: backend
+          - task: AzureWebApp@1
+            inputs:
+              azureSubscription: $(AZURE_SERVICE_CONNECTION)
+              appType: webAppLinux
+              appName: $(BACKEND_APP_NAME)
+              package: '$(Pipeline.Workspace)/backend/*.jar'
+            displayName: Déployer le JAR
+
+      - job: Frontend
+        displayName: Frontend -> Azure Static Web Apps
+        steps:
+          - download: current
+            artifact: frontend
+          - task: AzureStaticWebApp@0
+            inputs:
+              app_location: '/'
+              cwd: '$(Pipeline.Workspace)/frontend'
+              skip_app_build: true
+              skip_api_build: true
+              azure_static_web_apps_api_token: $(SWA_DEPLOYMENT_TOKEN)
+            displayName: Déployer le site
