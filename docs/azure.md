@@ -4,7 +4,7 @@ Ce guide décrit les trois parties Azure du projet :
 
 1. **Azure Boards** : gestion des sprints et du backlog.
 2. **Azure Pipelines** : intégration et déploiement continus (fichier `azure-pipelines.yml`).
-3. **Mise en ligne** : base PostgreSQL, backend sur App Service, frontend sur Static Web Apps.
+3. **Mise en ligne** : base PostgreSQL, backend et frontend sur deux Web Apps App Service (plan F1 commun).
 
 Abonnement utilisé : **Azure for Students** (compte EMSI de Salma Souit). Région : **Spain Central**.
 
@@ -14,7 +14,7 @@ Abonnement utilisé : **Azure for Students** (compte EMSI de Salma Souit). Régi
 |---|---|---|
 | Base de données | Azure Database for PostgreSQL – Flexible Server | Burstable B1MS (gratuit 12 mois, dans la limite de 750 h/mois) |
 | Backend Spring Boot | Azure App Service (Linux, Java 17) | Plan F1 (gratuit) |
-| Frontend React | Azure Static Web Apps | Free |
+| Frontend React | Azure App Service (Linux, Node 22) | Même plan F1 que le backend |
 | CI/CD | Azure Pipelines | 1 job parallèle gratuit (attribué automatiquement) |
 | Suivi du projet | Azure Boards | Gratuit |
 
@@ -75,33 +75,34 @@ jdbc:postgresql://smartrecruit-db-souit.postgres.database.azure.com:5432/smartre
 ## Partie 3 – Backend sur App Service
 
 1. Portail → **App Services** → **Create** → **Web App**.
-2. Groupe `rg-smartrecruit` ; nom `smartrecruit-api-souit` ; région **Spain Central** ; **Publish** : *Code* ; **Runtime stack** : *Java 17* ; **Java web server stack** : *Java SE (Embedded Web Server)* ; **OS** : *Linux*.
-3. **Pricing plan** : **Free F1**. (Un abonnement étudiant ne permet qu'un seul plan Linux gratuit.)
-4. Une fois créée : **Settings** → **Environment variables** → ajouter :
+2. Groupe `rg-smartrecruit` ; nom `smartrecruit-api-sf` ; **Publish** : *Code* ; **Runtime stack** : *Java 17* ; **Java web server stack** : *Java SE (Embedded Web Server)* ; **OS** : *Linux* ; région **Spain Central**.
+3. **Linux plan** : nouveau plan `plan-smartrecruit`, **Free F1**. Application Insights : non.
+4. **Settings** → **Environment variables** → ajouter puis **Apply** → **Confirm** :
 
 | Nom | Valeur |
 |---|---|
-| `SPRING_DATASOURCE_URL` | l'URL JDBC ci-dessus |
+| `SPRING_DATASOURCE_URL` | l'URL JDBC de la partie 2 |
 | `DB_USERNAME` | `smartadmin` |
 | `DB_PASSWORD` | le mot de passe de la base |
-| `APP_CORS_ALLOWEDORIGIN` | l'adresse du frontend (partie 4) |
 | `SERVER_PORT` | `80` |
+| `APP_CORS_ALLOWEDORIGIN` | `https://smartrecruit-front-sf-dnc9gqcvaxargyf0.spaincentral-01.azurewebsites.net` |
 
-5. Test après déploiement : `https://<nom-app>.azurewebsites.net/api/health`.
+5. Adresse : `https://smartrecruit-api-sf-dddbagfyg7avcddm.spaincentral-01.azurewebsites.net` — test : `/api/health`.
 
-Le plan F1 est limité (temps CPU par jour, mise en veille) : suffisant pour une démonstration.
+Le plan F1 est limité (60 min de CPU par jour, mise en veille sans *Always on*) : suffisant pour une démonstration.
 
 ---
 
-## Partie 4 – Frontend sur Static Web Apps
+## Partie 4 – Frontend sur App Service
 
-1. Portail → **Static Web Apps** → **Create**.
-2. Groupe `rg-smartrecruit` ; nom `smartrecruit-web` ; **Plan** : *Free* ; **Source** : *Other* (le déploiement se fait par Azure Pipelines).
-   La liste des régions proposées pour Static Web Apps est courte : en choisir une qui fait partie des régions autorisées par l'abonnement (voir partie 2). Si aucune ne l'est, la création est refusée par la règle de régions.
-3. Une fois créée : **Manage deployment token** → copier le jeton.
-4. L'adresse du site s'affiche dans **Overview** (`https://….azurestaticapps.net`).
+Static Web Apps n'est disponible que dans 5 régions (West Europe, East US 2, Central US, West US 2, East Asia) ; West Europe a été refusée par la règle de régions de l'abonnement étudiant. Le frontend est donc hébergé dans une deuxième Web App, sur le même plan F1 (gratuit).
 
-Le fichier `frontend/public/staticwebapp.config.json` redirige toutes les routes vers `index.html`, pour que React Router fonctionne (`/offres`, `/candidat`…).
+1. Portail → **App Services** → **Create** → **Web App**.
+2. Groupe `rg-smartrecruit` ; nom `smartrecruit-front-sf` ; **Publish** : *Code* ; **Runtime stack** : *Node 22 LTS* ; **OS** : *Linux* ; région **Spain Central** ; plan existant `plan-smartrecruit`.
+3. **Configuration** → **Stack settings** → **Startup command** : `pm2 serve /home/site/wwwroot --no-daemon --spa` (sert le build React et renvoie `index.html` pour `/candidat`, `/recruteur`…).
+4. Adresse : `https://smartrecruit-front-sf-dnc9gqcvaxargyf0.spaincentral-01.azurewebsites.net`.
+
+Le fichier `frontend/public/staticwebapp.config.json` n'est utile que pour Static Web Apps ; il est conservé si l'on change de région plus tard.
 
 ---
 
@@ -109,7 +110,7 @@ Le fichier `frontend/public/staticwebapp.config.json` redirige toutes les routes
 
 ### 5.1 Connexion à Azure
 
-Azure DevOps → **Project settings** → **Service connections** → **New** → *Azure Resource Manager* → *Workload identity federation (automatic)* → abonnement *Azure for Students*, groupe `rg-smartrecruit` → nom `azure-smartrecruit`.
+Azure DevOps → **Project settings** → **Service connections** → **New** → *Azure Resource Manager* → *App registration (automatic)*, *Workload identity federation* → abonnement *Azure for Students*, groupe `rg-smartrecruit` → nom `azure-smartrecruit` (ce nom est écrit dans `azure-pipelines.yml`) → cocher *Grant access permission to all pipelines*. À faire avec le compte propriétaire de l'abonnement (Salma Souit).
 
 ### 5.2 Variables
 
@@ -117,10 +118,9 @@ Azure DevOps → **Project settings** → **Service connections** → **New** �
 
 | Variable | Valeur | Secret |
 |---|---|---|
-| `AZURE_SERVICE_CONNECTION` | `azure-smartrecruit` | non |
-| `BACKEND_APP_NAME` | nom de l'App Service | non |
-| `VITE_API_URL` | `https://<nom-app>.azurewebsites.net/api` | non |
-| `SWA_DEPLOYMENT_TOKEN` | jeton de la Static Web App | **oui** (cadenas) |
+| `BACKEND_APP_NAME` | `smartrecruit-api-sf` | non |
+| `FRONTEND_APP_NAME` | `smartrecruit-front-sf` | non |
+| `VITE_API_URL` | `https://smartrecruit-api-sf-dddbagfyg7avcddm.spaincentral-01.azurewebsites.net/api` | non |
 
 ### 5.3 Créer le pipeline
 
@@ -130,12 +130,16 @@ Azure DevOps → **Project settings** → **Service connections** → **New** �
 
 Fonctionnement :
 - **Stage CI** (toutes les branches) : tests backend, lint et build frontend, tests du module IA.
-- **Stage Déploiement** (branche `main` uniquement) : déploiement du JAR sur App Service et du site sur Static Web Apps.
+- **Stage Déploiement** (branche `main` uniquement) : déploiement du JAR et du site React sur les deux Web Apps.
+
+### 5.4 Lier le code aux user stories
+
+Écrire `AB#<id>` dans le message de commit ou la description de la pull request (ex. : `feat: publier une offre AB#16`). Grâce à la connexion GitHub (Project settings → Boards → GitHub connections), le commit, la pull request et le build apparaissent dans la section **Development** de la user story.
 
 ---
 
 ## Maîtriser les coûts
 
 - Surveiller le crédit restant : https://www.microsoftazuresponsorships.com
-- Rester sur les offres gratuites indiquées (B1ms, F1, Free).
+- Rester sur les offres gratuites indiquées (B1ms, F1).
 - Après la soutenance, supprimer le groupe `rg-smartrecruit` pour tout arrêter d'un coup.

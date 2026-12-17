@@ -1,6 +1,7 @@
 # Azure Pipelines – SmartRecruit
 # CI : compilation et tests à chaque push sur main / develop et à chaque pull request.
-# CD : déploiement sur Azure à chaque push sur main (backend -> App Service, frontend -> Static Web Apps).
+# CD : déploiement sur Azure à chaque push sur main (backend et frontend -> 2 Web Apps App Service, plan F1).
+# Les user stories sont liées aux commits avec « AB#<id> » (ex. : AB#16).
 
 trigger:
   branches:
@@ -87,22 +88,24 @@ stages:
             artifact: backend
           - task: AzureWebApp@1
             inputs:
-              azureSubscription: $(AZURE_SERVICE_CONNECTION)
+              azureSubscription: azure-smartrecruit   # connexion de service (Project settings > Service connections)
               appType: webAppLinux
               appName: $(BACKEND_APP_NAME)
               package: '$(Pipeline.Workspace)/backend/*.jar'
             displayName: Déployer le JAR
 
       - job: Frontend
-        displayName: Frontend -> Azure Static Web Apps
+        displayName: Frontend -> Azure App Service
         steps:
+          - checkout: none
           - download: current
             artifact: frontend
-          - task: AzureStaticWebApp@0
+          - task: AzureWebApp@1
             inputs:
-              app_location: '/'
-              cwd: '$(Pipeline.Workspace)/frontend'
-              skip_app_build: true
-              skip_api_build: true
-              azure_static_web_apps_api_token: $(SWA_DEPLOYMENT_TOKEN)
+              azureSubscription: azure-smartrecruit
+              appType: webAppLinux
+              appName: $(FRONTEND_APP_NAME)
+              package: '$(Pipeline.Workspace)/frontend'
+              # Sert le build React et renvoie index.html pour les routes (/candidat, /recruteur...)
+              startUpCommand: 'pm2 serve /home/site/wwwroot --no-daemon --spa'
             displayName: Déployer le site
