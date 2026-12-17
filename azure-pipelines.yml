@@ -80,32 +80,40 @@ stages:
     dependsOn: CI
     condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
     jobs:
-      - job: Backend
+      # Jobs de déploiement : l'historique apparaît dans Pipelines > Environments > production
+      # (avec les commits et les user stories AB#… liés à chaque mise en production).
+      - deployment: Backend
         displayName: Backend -> Azure App Service
-        steps:
-          - checkout: none
-          - download: current
-            artifact: backend
-          - task: AzureWebApp@1
-            inputs:
-              azureSubscription: azure-smartrecruit   # connexion de service (Project settings > Service connections)
-              appType: webAppLinux
-              appName: $(BACKEND_APP_NAME)
-              package: '$(Pipeline.Workspace)/backend/*.jar'
-            displayName: Déployer le JAR
+        environment: production
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - download: current
+                  artifact: backend
+                - task: AzureWebApp@1
+                  inputs:
+                    azureSubscription: azure-smartrecruit   # connexion de service (Project settings > Service connections)
+                    appType: webAppLinux
+                    appName: $(BACKEND_APP_NAME)
+                    package: '$(Pipeline.Workspace)/backend/*.jar'
+                  displayName: Déployer le JAR
 
-      - job: Frontend
+      - deployment: Frontend
         displayName: Frontend -> Azure App Service
-        steps:
-          - checkout: none
-          - download: current
-            artifact: frontend
-          - task: AzureWebApp@1
-            inputs:
-              azureSubscription: azure-smartrecruit
-              appType: webAppLinux
-              appName: $(FRONTEND_APP_NAME)
-              package: '$(Pipeline.Workspace)/frontend'
-              # Sert le build React et renvoie index.html pour les routes (/candidat, /recruteur...)
-              startUpCommand: 'pm2 serve /home/site/wwwroot --no-daemon --spa'
-            displayName: Déployer le site
+        environment: production
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - download: current
+                  artifact: frontend
+                - task: AzureWebApp@1
+                  inputs:
+                    azureSubscription: azure-smartrecruit
+                    appType: webAppLinux
+                    appName: $(FRONTEND_APP_NAME)
+                    package: '$(Pipeline.Workspace)/frontend'
+                    # Sert le build React et renvoie index.html pour les routes (/candidat, /recruteur...)
+                    startUpCommand: 'pm2 serve /home/site/wwwroot --no-daemon --spa'
+                  displayName: Déployer le site
