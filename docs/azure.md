@@ -132,7 +132,11 @@ Fonctionnement :
 - **Stage CI** (toutes les branches) : tests backend, lint et build frontend, tests du module IA.
 - **Stage Déploiement** (branche `main` uniquement) : déploiement du JAR et du site React sur les deux Web Apps.
 
-### 5.4 Lier le code aux user stories
+### 5.4 Environnement « production »
+
+Les jobs de déploiement utilisent l'environnement `production` (créé automatiquement au premier déploiement). **Pipelines** → **Environments** → **production** affiche l'historique des mises en production, avec les commits et les user stories liés. Option : **Approvals and checks** → **Approvals** pour exiger une validation avant chaque déploiement.
+
+### 5.5 Lier le code aux user stories
 
 Écrire `AB#<id>` dans le message de commit ou la description de la pull request (ex. : `feat: publier une offre AB#16`). Grâce à la connexion GitHub (Project settings → Boards → GitHub connections), le commit, la pull request et le build apparaissent dans la section **Development** de la user story.
 

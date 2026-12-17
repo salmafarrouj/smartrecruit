@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { TYPES_CONTRAT } from '../../data/mock.js'
+import { offresApi } from '../../services/api.js'
 
 const VIDE = { titre: '', description: '', localisation: '', typeContrat: 'CDI', experienceRequise: 0, dateLimite: '' }
 
@@ -10,6 +11,8 @@ export default function PublierOffre() {
   const [nouvelle, setNouvelle] = useState('')
   const [erreur, setErreur] = useState('')
   const [publiee, setPubliee] = useState(false)
+  const [envoi, setEnvoi] = useState(false)
+  const [modeDemo, setModeDemo] = useState(false)
 
   const changer = (e) => setOffre({ ...offre, [e.target.name]: e.target.value })
 
@@ -19,7 +22,7 @@ export default function PublierOffre() {
     setNouvelle('')
   }
 
-  const publier = (e) => {
+  const publier = async (e) => {
     e.preventDefault()
     const aujourdhui = new Date().toISOString().slice(0, 10)
     if (competences.length === 0) {
@@ -31,8 +34,23 @@ export default function PublierOffre() {
       return
     }
     setErreur('')
-    // Sera relié à POST /api/offres (sprint offres)
-    setPubliee(true)
+    setEnvoi(true)
+    try {
+      // User story AB#16 : enregistrement de l'offre dans la base via l'API Spring Boot
+      await offresApi.publier({ ...offre, experienceRequise: Number(offre.experienceRequise), competences })
+      setModeDemo(false)
+      setPubliee(true)
+    } catch (err) {
+      if (err instanceof TypeError) {
+        // Back-end injoignable (démonstration sans serveur) : on garde le comportement de la maquette
+        setModeDemo(true)
+        setPubliee(true)
+      } else {
+        setErreur(`La publication a échoué : ${err.message}`)
+      }
+    } finally {
+      setEnvoi(false)
+    }
   }
 
   if (publiee) {
@@ -40,6 +58,7 @@ export default function PublierOffre() {
       <div className="carte" style={{ maxWidth: 640, margin: '0 auto' }}>
         <h1>Offre publiée</h1>
         <div className="alerte alerte-succes">« {offre.titre} » est maintenant visible par les candidats.</div>
+        {modeDemo && <p className="muted">Mode démonstration : le serveur n'est pas joignable, l'offre n'a pas été enregistrée en base.</p>}
         <p style={{ display: 'flex', gap: 10 }}>
           <Link to="/recruteur" className="btn">Retour à mon espace</Link>
           <button className="btn-secondaire" onClick={() => { setOffre(VIDE); setCompetences([]); setPubliee(false) }}>Publier une autre offre</button>
@@ -83,7 +102,7 @@ export default function PublierOffre() {
             <button type="button" className="btn-secondaire" onClick={ajouter}>Ajouter</button>
           </div>
           {erreur && <div className="alerte alerte-erreur">{erreur}</div>}
-          <div><button type="submit">Publier l'offre</button></div>
+          <div><button type="submit" disabled={envoi}>{envoi ? 'Publication…' : "Publier l'offre"}</button></div>
         </form>
       </div>
     </div>

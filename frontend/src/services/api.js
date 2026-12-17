@@ -34,4 +34,5 @@ export const authApi = {
 export const offresApi = {
   lister: () => apiFetch('/offres'),
   detail: (id) => apiFetch(`/offres/${id}`),
+  publier: (offre) => apiFetch('/offres', { method: 'POST', body: JSON.stringify(offre) }),
 }
