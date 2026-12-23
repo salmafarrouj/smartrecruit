@@ -9,6 +9,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
@@ -17,14 +18,20 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import java.util.List;
 
 /**
- * Configuration de sécurité de base.
- * Sprint 3 : ajout du filtre JWT et des règles par rôle (ADMIN, RECRUTEUR, CANDIDAT).
+ * Sécurité de l'API : authentification sans session par jeton JWT
+ * et règles d'accès par rôle (ADMIN, RECRUTEUR, CANDIDAT).
  */
 @Configuration
 public class SecurityConfig {
 
     @Value("${app.cors.allowed-origin}")
     private String allowedOrigin;
+
+    private final JwtAuthenticationConverter jwtAuthenticationConverter;
+
+    public SecurityConfig(JwtAuthenticationConverter jwtAuthenticationConverter) {
+        this.jwtAuthenticationConverter = jwtAuthenticationConverter;
+    }
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
@@ -33,12 +40,18 @@ public class SecurityConfig {
             .cors(Customizer.withDefaults())
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/api/health", "/api/auth/**").permitAll()
+                // Pages publiques
+                .requestMatchers("/error", "/api/health").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/offres/**").permitAll()
-                // Publication ouverte tant que le JWT n'est pas en place (réservée aux recruteurs ensuite)
-                .requestMatchers(HttpMethod.POST, "/api/offres").permitAll()
+                // Accès selon le rôle (AB#13)
+                .requestMatchers(HttpMethod.POST, "/api/offres").hasRole("RECRUTEUR")
+                .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                // Tout le reste : il faut être connecté
                 .anyRequest().authenticated()
-            );
+            )
+            // Chaque requête protégée doit porter un jeton JWT valide (en-tête Authorization: Bearer …)
+            .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)));
         return http.build();
     }
 
