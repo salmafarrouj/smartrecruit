@@ -1,5 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useAuth } from '../../context/AuthContext.jsx'
+import { offresApi } from '../../services/api.js'
 import ScoreBar from '../../components/ScoreBar.jsx'
 import StatCard from '../../components/StatCard.jsx'
 import StatusBadge from '../../components/StatusBadge.jsx'
@@ -8,7 +10,8 @@ import { CANDIDATURES_RECUES, OFFRES, STATUTS } from '../../data/mock.js'
 // Offres du recruteur connecté (démonstration : entreprise Atlas Digital)
 const MES_OFFRES = OFFRES.filter((o) => o.entreprise === 'Atlas Digital')
 
-export default function DashboardRecruteur() {
+// Espace de démonstration (serveur injoignable) : données de la maquette
+function DashboardDemo() {
   const [candidatures, setCandidatures] = useState(CANDIDATURES_RECUES)
   const [offreChoisie, setOffreChoisie] = useState(MES_OFFRES[0].id)
   const [detail, setDetail] = useState(null)
@@ -109,4 +112,108 @@ export default function DashboardRecruteur() {
       )}
     </>
   )
+}
+
+// AB#17 : espace d'un vrai recruteur – ses offres enregistrées dans la base
+function EspaceRecruteur() {
+  const [offres, setOffres] = useState([])
+  const [chargement, setChargement] = useState(true)
+  const [erreur, setErreur] = useState('')
+  const [message, setMessage] = useState('')
+  const [aSupprimer, setASupprimer] = useState(null)
+
+  useEffect(() => {
+    offresApi.mesOffres()
+      .then(setOffres)
+      .catch((err) => setErreur(`Impossible de charger vos offres : ${err.message}`))
+      .finally(() => setChargement(false))
+  }, [])
+
+  const supprimer = async (offre) => {
+    setErreur('')
+    setMessage('')
+    try {
+      await offresApi.supprimer(offre.id)
+      setOffres(offres.filter((o) => o.id !== offre.id))
+      setMessage(`« ${offre.titre} » a été supprimée.`)
+    } catch (err) {
+      setErreur(err.message)
+    } finally {
+      setASupprimer(null)
+    }
+  }
+
+  const [aujourdhui] = useState(() => new Date().toISOString().slice(0, 10))
+  const actives = offres.filter((o) => !o.dateLimite || o.dateLimite >= aujourdhui).length
+  const candidatures = offres.reduce((total, o) => total + (o.nombreCandidatures || 0), 0)
+
+  return (
+    <>
+      <div className="entete-page">
+        <div>
+          <h1>Espace recruteur</h1>
+          <p className="muted">Gérez vos offres et les candidatures reçues.</p>
+        </div>
+        <Link to="/recruteur/offres/nouvelle" className="btn">+ Publier une offre</Link>
+      </div>
+
+      <div className="grille-stats">
+        <StatCard libelle="Offres publiées" valeur={offres.length} />
+        <StatCard libelle="Offres actives" valeur={actives} />
+        <StatCard libelle="Candidatures reçues" valeur={candidatures} />
+        <StatCard libelle="Score moyen" valeur="—" />
+      </div>
+
+      {message && <div className="alerte alerte-succes" style={{ marginBottom: 16 }}>{message}</div>}
+      {erreur && <div className="alerte alerte-erreur" style={{ marginBottom: 16 }}>{erreur}</div>}
+
+      <div className="carte">
+        <h2>Mes offres</h2>
+        <div className="tableau-defilant">
+          <table className="tableau">
+            <thead><tr><th>Titre</th><th>Ville</th><th>Contrat</th><th>Date limite</th><th>Candidatures</th><th></th></tr></thead>
+            <tbody>
+              {chargement && <tr><td colSpan="6" className="vide">Chargement…</td></tr>}
+              {!chargement && offres.length === 0 && (
+                <tr><td colSpan="6" className="vide">Vous n'avez pas encore publié d'offre. <Link to="/recruteur/offres/nouvelle" className="btn-lien">Publier une offre</Link></td></tr>
+              )}
+              {offres.map((o) => (
+                <tr key={o.id}>
+                  <td><Link to={`/offres/${o.id}`} className="btn-lien"><strong>{o.titre}</strong></Link></td>
+                  <td>{o.localisation}</td>
+                  <td>{o.typeContrat}</td>
+                  <td>{o.dateLimite ? new Date(o.dateLimite).toLocaleDateString('fr-FR') : '—'}{o.dateLimite && o.dateLimite < aujourdhui && <span className="muted"> (expirée)</span>}</td>
+                  <td>{o.nombreCandidatures}</td>
+                  <td style={{ whiteSpace: 'nowrap' }}>
+                    {aSupprimer === o.id ? (
+                      <>
+                        <span className="muted">Supprimer ? </span>
+                        <button className="btn-petit" onClick={() => supprimer(o)}>Oui</button>{' '}
+                        <button className="btn-secondaire btn-petit" onClick={() => setASupprimer(null)}>Non</button>
+                      </>
+                    ) : (
+                      <>
+                        <Link to={`/recruteur/offres/${o.id}/modifier`} className="btn btn-secondaire btn-petit">Modifier</Link>{' '}
+                        <button className="btn-danger btn-petit" onClick={() => setASupprimer(o.id)}>Supprimer</button>
+                      </>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div className="carte">
+        <h2>Candidatures reçues</h2>
+        <div className="vide">Les candidatures et leur score de matching seront affichés ici au sprint 5.</div>
+      </div>
+    </>
+  )
+}
+
+export default function DashboardRecruteur() {
+  const { modeDemo } = useAuth()
+  return modeDemo ? <DashboardDemo /> : <EspaceRecruteur />
 }

@@ -46,6 +46,9 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/offres/**").permitAll()
                 // Accès selon le rôle (AB#13)
                 .requestMatchers(HttpMethod.POST, "/api/offres").hasRole("RECRUTEUR")
+                .requestMatchers(HttpMethod.PUT, "/api/offres/**").hasRole("RECRUTEUR")
+                .requestMatchers(HttpMethod.DELETE, "/api/offres/**").hasRole("RECRUTEUR")
+                .requestMatchers("/api/recruteur/**").hasRole("RECRUTEUR")
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 // Tout le reste : il faut être connecté
                 .anyRequest().authenticated()
