@@ -35,6 +35,7 @@ export default function App() {
           <Route element={<ProtectedRoute roles={['RECRUTEUR']} />}>
             <Route path="/recruteur" element={<DashboardRecruteur />} />
             <Route path="/recruteur/offres/nouvelle" element={<PublierOffre />} />
+            <Route path="/recruteur/offres/:id/modifier" element={<PublierOffre />} />
           </Route>
 
           {/* Administrateur */}
