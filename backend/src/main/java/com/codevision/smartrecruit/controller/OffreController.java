@@ -1,8 +1,11 @@
 package com.codevision.smartrecruit.controller;
 
+import com.codevision.smartrecruit.dto.CandidatureRequest;
+import com.codevision.smartrecruit.dto.MaCandidatureResponse;
 import com.codevision.smartrecruit.dto.OffreRequest;
 import com.codevision.smartrecruit.dto.OffreResponse;
 import com.codevision.smartrecruit.entity.TypeContrat;
+import com.codevision.smartrecruit.service.CandidatureService;
 import com.codevision.smartrecruit.service.OffreService;
 import com.codevision.smartrecruit.security.JwtService;
 import jakarta.validation.Valid;
@@ -19,9 +22,11 @@ import java.util.List;
 public class OffreController {
 
     private final OffreService offreService;
+    private final CandidatureService candidatureService;
 
-    public OffreController(OffreService offreService) {
+    public OffreController(OffreService offreService, CandidatureService candidatureService) {
         this.offreService = offreService;
+        this.candidatureService = candidatureService;
     }
 
     /** Recherche publique (AB#18) : /api/offres?q=java&ville=Casablanca&typeContrat=CDI (paramètres facultatifs). */
@@ -42,6 +47,15 @@ public class OffreController {
     @ResponseStatus(HttpStatus.CREATED)
     public OffreResponse publier(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody OffreRequest demande) {
         return offreService.publier(demande, JwtService.idUtilisateur(jwt));
+    }
+
+    /** AB#22 : réservé aux candidats – postuler à l'offre (le score de matching est calculé à ce moment). */
+    @PostMapping("/{id}/candidatures")
+    @ResponseStatus(HttpStatus.CREATED)
+    public MaCandidatureResponse postuler(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id,
+                                         @Valid @RequestBody(required = false) CandidatureRequest demande) {
+        return candidatureService.postuler(JwtService.idUtilisateur(jwt), id,
+                demande == null ? null : demande.lettreMotivation());
     }
 
     /** AB#17 : modification par le recruteur propriétaire de l'offre. */

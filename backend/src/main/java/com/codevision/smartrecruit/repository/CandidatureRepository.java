@@ -11,4 +11,7 @@ public interface CandidatureRepository extends JpaRepository<Candidature, Long> 
     List<Candidature> findByCandidatId(Long candidatId);
 
     List<Candidature> findByOffreId(Long offreId);
+
+    /** Toutes les candidatures reçues sur les offres d'un recruteur (statistiques). */
+    List<Candidature> findByOffreRecruteurId(Long recruteurId);
 }

@@ -13,7 +13,9 @@ function getToken() {
 }
 
 export async function apiFetch(chemin, options = {}) {
-  const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) }
+  // Un envoi de fichier (FormData) fixe lui-même son Content-Type (multipart)
+  const estFormulaire = options.body instanceof FormData
+  const headers = { ...(estFormulaire ? {} : { 'Content-Type': 'application/json' }), ...(options.headers || {}) }
   const token = getToken()
   if (token && token !== 'token-demo') headers.Authorization = `Bearer ${token}`
 
@@ -37,7 +39,22 @@ export async function apiFetch(chemin, options = {}) {
     erreur.status = reponse.status
     throw erreur
   }
+  if (options.brut) return reponse
   return reponse.status === 204 ? null : reponse.json()
+}
+
+// Ouvre un PDF protégé (le jeton est envoyé dans l'en-tête, donc pas de simple lien)
+export async function ouvrirPdf(chemin) {
+  const fenetre = window.open('', '_blank')
+  try {
+    const reponse = await apiFetch(chemin, { brut: true })
+    const url = URL.createObjectURL(await reponse.blob())
+    if (fenetre) fenetre.location.href = url
+    else window.location.assign(url)
+  } catch (err) {
+    if (fenetre) fenetre.close()
+    throw err
+  }
 }
 
 export const authApi = {
@@ -65,4 +82,35 @@ export const offresApi = {
   mesOffres: () => apiFetch('/recruteur/offres'),
   modifier: (id, offre) => apiFetch(`/offres/${id}`, { method: 'PUT', body: JSON.stringify(offre) }),
   supprimer: (id) => apiFetch(`/offres/${id}`, { method: 'DELETE' }),
+}
+
+// Sprint 5 : CV et candidatures du candidat
+export const candidatApi = {
+  monCv: () => apiFetch('/candidat/cv'),
+  importerCv: (fichier) => {
+    const donnees = new FormData()
+    donnees.append('fichier', fichier)
+    return apiFetch('/candidat/cv', { method: 'POST', body: donnees })
+  },
+  ouvrirMonCv: () => ouvrirPdf('/candidat/cv/fichier'),
+  mesCandidatures: () => apiFetch('/candidat/candidatures'),
+  postuler: (offreId, lettreMotivation) =>
+    apiFetch(`/offres/${offreId}/candidatures`, { method: 'POST', body: JSON.stringify({ lettreMotivation }) }),
+}
+
+// Sprints 5 et 6 : candidatures reçues et statistiques du recruteur
+export const recruteurApi = {
+  candidatures: (offreId) => apiFetch(`/recruteur/offres/${offreId}/candidatures`),
+  changerStatut: (candidatureId, statut) =>
+    apiFetch(`/recruteur/candidatures/${candidatureId}/statut`, { method: 'PATCH', body: JSON.stringify({ statut }) }),
+  ouvrirCv: (candidatureId) => ouvrirPdf(`/recruteur/candidatures/${candidatureId}/cv`),
+  statistiques: () => apiFetch('/recruteur/statistiques'),
+}
+
+// Sprint 6 : administration
+export const adminApi = {
+  utilisateurs: () => apiFetch('/admin/utilisateurs'),
+  changerActif: (id, actif) =>
+    apiFetch(`/admin/utilisateurs/${id}/actif`, { method: 'PATCH', body: JSON.stringify({ actif }) }),
+  statistiques: () => apiFetch('/admin/statistiques'),
 }
