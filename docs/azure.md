@@ -104,6 +104,16 @@ Static Web Apps n'est disponible que dans 5 régions (West Europe, East US 2, Ce
 
 Le fichier `frontend/public/staticwebapp.config.json` n'est utile que pour Static Web Apps ; il est conservé si l'on change de région plus tard.
 
+### Module IA (facultatif)
+
+Sans module IA en ligne, le back-end analyse les CV lui-même (même référentiel de compétences). Pour déployer le module Python :
+
+1. Portail → **App Services** → **Create** → **Web App** : groupe `rg-smartrecruit` ; nom `smartrecruit-ia-sf` ; *Code* ; **Runtime stack** *Python 3.12* ; *Linux* ; **Spain Central** ; plan existant `plan-smartrecruit`.
+2. Dans le groupe de variables `smartrecruit-azure`, ajouter `IA_APP_NAME` = `smartrecruit-ia-sf` : le pipeline déploie alors le module à chaque fusion dans `main`.
+3. Sur la Web App du back-end (`smartrecruit-api-sf`) → **Environment variables**, ajouter `IA_URL` = l'adresse https de `smartrecruit-ia-sf` (sans `/` final), puis **Apply**.
+
+Vérification : `https://<adresse du module IA>/health` répond `{"status":"ok"}`. Dans l'espace candidat, la source affichée sous les compétences devient « Module IA (Python) ».
+
 ---
 
 ## Partie 5 – Azure Pipelines
@@ -121,6 +131,7 @@ Azure DevOps → **Project settings** → **Service connections** → **New** �
 | `BACKEND_APP_NAME` | `smartrecruit-api-sf` | non |
 | `FRONTEND_APP_NAME` | `smartrecruit-front-sf` | non |
 | `VITE_API_URL` | `https://smartrecruit-api-sf-dddbagfyg7avcddm.spaincentral-01.azurewebsites.net/api` | non |
+| `IA_APP_NAME` | `smartrecruit-ia-sf` (facultatif : sans elle, le module IA n'est pas déployé) | non |
 
 ### 5.3 Créer le pipeline
 

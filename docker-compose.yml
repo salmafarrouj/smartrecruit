@@ -28,11 +28,14 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/smartrecruit
       DB_USERNAME: postgres
       DB_PASSWORD: ${DB_PASSWORD:-postgres}
+      IA_URL: http://ia-module:8000
     ports:
       - "8080:8080"
     depends_on:
       db:
         condition: service_healthy
+      ia-module:
+        condition: service_started
 
   ia-module:
     build: ./ia-module

@@ -69,10 +69,19 @@ stages:
             inputs:
               versionSpec: '3.12'
           - script: |
-              pip install -r requirements.txt pytest
+              pip install -r requirements.txt pytest httpx
               pytest -v
             workingDirectory: ia-module
             displayName: Lancer les tests
+          # Paquet déployable : le code sans les tests ni les caches
+          - script: |
+              mkdir -p $(Build.ArtifactStagingDirectory)/ia
+              cp app.py matching.py competences.py requirements.txt $(Build.ArtifactStagingDirectory)/ia/
+            workingDirectory: ia-module
+            displayName: Préparer le paquet
+          - publish: $(Build.ArtifactStagingDirectory)/ia
+            artifact: ia-module
+            displayName: Publier le module IA
 
   # ---------------------------------------------------------------- CD
   - stage: Deploiement
@@ -117,3 +126,25 @@ stages:
                     # Sert le build React et renvoie index.html pour les routes (/candidat, /recruteur...)
                     startUpCommand: 'pm2 serve /home/site/wwwroot --no-daemon --spa'
                   displayName: Déployer le site
+
+      # Module IA : déployé seulement si la variable IA_APP_NAME existe dans le groupe smartrecruit-azure.
+      # Sans elle, le back-end utilise son analyse intégrée (même référentiel de compétences).
+      - deployment: IA
+        displayName: Module IA -> Azure App Service
+        environment: production
+        condition: ne(variables['IA_APP_NAME'], '')
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - download: current
+                  artifact: ia-module
+                - task: AzureWebApp@1
+                  inputs:
+                    azureSubscription: azure-smartrecruit
+                    appType: webAppLinux
+                    appName: $(IA_APP_NAME)
+                    package: '$(Pipeline.Workspace)/ia-module'
+                    startUpCommand: 'gunicorn -w 1 -k uvicorn.workers.UvicornWorker --bind 0.0.0.0:8000 --timeout 120 app:app'
+                    appSettings: '-SCM_DO_BUILD_DURING_DEPLOYMENT true'
+                  displayName: Déployer le module IA

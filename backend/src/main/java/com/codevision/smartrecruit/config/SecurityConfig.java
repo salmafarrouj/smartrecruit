@@ -45,6 +45,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/offres/**").permitAll()
                 // Accès selon le rôle (AB#13)
+                .requestMatchers(HttpMethod.POST, "/api/offres/*/candidatures").hasRole("CANDIDAT")
+                .requestMatchers("/api/candidat/**").hasRole("CANDIDAT")
                 .requestMatchers(HttpMethod.POST, "/api/offres").hasRole("RECRUTEUR")
                 .requestMatchers(HttpMethod.PUT, "/api/offres/**").hasRole("RECRUTEUR")
                 .requestMatchers(HttpMethod.DELETE, "/api/offres/**").hasRole("RECRUTEUR")

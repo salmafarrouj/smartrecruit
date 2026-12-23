@@ -5,7 +5,7 @@
 Projet de Fin d'Année (PFA) 2026–2027 – EMSI
 **Équipe CodeVision** : Salma Souit · Salma Farrouj
 
-> 🚀 **Application en ligne sur Azure** – développement en cours (sprint 4 : gestion des offres).
+> 🚀 **Application en ligne sur Azure** – sprints 1 à 8 développés : authentification, offres, CV, candidatures, matching IA, espace recruteur et administration.
 
 ## Application en ligne
 
@@ -24,6 +24,8 @@ SmartRecruit centralise les offres d'emploi, les CV et les candidatures dans une
 - **Administrateur** : gérer les comptes et consulter les statistiques.
 
 Un module d'IA calcule un **score de correspondance** entre les compétences du candidat et celles de l'offre (par exemple, 3 compétences sur 4 donnent 75 %), avec la liste des compétences correspondantes et manquantes. Ce score est une aide à la décision, pas une décision automatique.
+
+**Fonctionnement de l'IA.** Le texte du CV (PDF) est extrait, puis les compétences sont détectées grâce à un référentiel d'environ 70 compétences avec leurs synonymes (`js` → JavaScript, `k8s` → Kubernetes, `postgres` → PostgreSQL…). Le score compare les compétences du candidat (profil + CV) à celles de l'offre. Le back-end appelle le module Python (FastAPI) si la variable `IA_URL` est définie ; sinon, il utilise son analyse intégrée, qui applique le même référentiel.
 
 ## Technologies
 

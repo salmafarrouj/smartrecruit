@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext.jsx'
 import { CANDIDATURES_CANDIDAT, trouverOffre } from '../data/mock.js'
-import { offresApi } from '../services/api.js'
+import { candidatApi, offresApi } from '../services/api.js'
 
 export default function OffreDetailPage() {
   const { id } = useParams()
@@ -10,8 +10,22 @@ export default function OffreDetailPage() {
   const [offre, setOffre] = useState(null)
   const [chargement, setChargement] = useState(true)
   const [demo, setDemo] = useState(false)
-  const dejaPostule = CANDIDATURES_CANDIDAT.some((c) => c.offreId === Number(id))
+  const estCandidat = session?.role === 'CANDIDAT'
+  const vraiCompte = estCandidat && !modeDemo
+  const [dejaPostule, setDejaPostule] = useState(
+    () => estCandidat && modeDemo && CANDIDATURES_CANDIDAT.some((c) => c.offreId === Number(id)),
+  )
+  const [lettre, setLettre] = useState('')
+  const [envoi, setEnvoi] = useState(false)
   const [message, setMessage] = useState(null)
+
+  // Le candidat a-t-il déjà postulé ? (évite la double candidature)
+  useEffect(() => {
+    if (!vraiCompte) return
+    candidatApi.mesCandidatures()
+      .then((liste) => setDejaPostule(liste.some((c) => c.offreId === Number(id))))
+      .catch(() => {})
+  }, [id, vraiCompte])
 
   // AB#19 : détail de l'offre lu dans la base (GET /api/offres/{id})
   useEffect(() => {
@@ -34,16 +48,28 @@ export default function OffreDetailPage() {
     return <div className="carte vide">Cette offre n'existe pas. <Link to="/offres" className="btn-lien">Retour aux offres</Link></div>
   }
 
-  const postuler = () => {
-    // Sera relié à POST /api/offres/{id}/candidatures (sprint 5, AB#22)
-    if (!demo && !modeDemo) {
-      setMessage({ type: 'info', texte: 'La candidature en ligne arrive au sprint 5 (postuler à une offre).' })
-      return
-    }
+  // AB#22 : postuler (POST /api/offres/{id}/candidatures) ; le score de matching est calculé par l'IA
+  const postuler = async () => {
+    setMessage(null)
     if (dejaPostule) {
       setMessage({ type: 'erreur', texte: 'Vous avez déjà postulé à cette offre.' })
-    } else {
-      setMessage({ type: 'succes', texte: 'Candidature envoyée – statut : En attente.' })
+      return
+    }
+    if (!vraiCompte || demo) {
+      setDejaPostule(true)
+      setMessage({ type: 'succes', texte: 'Candidature envoyée – statut : En attente (mode démonstration).' })
+      return
+    }
+    setEnvoi(true)
+    try {
+      await candidatApi.postuler(id, lettre)
+      setDejaPostule(true)
+      setMessage({ type: 'succes', texte: 'Candidature envoyée – statut : En attente. Suivez-la dans « Mon espace ».' })
+    } catch (err) {
+      setMessage({ type: 'erreur', texte: err.message })
+      if (err.status === 409) setDejaPostule(true)
+    } finally {
+      setEnvoi(false)
     }
   }
 
@@ -76,8 +102,17 @@ export default function OffreDetailPage() {
               {!session && (
                 <Link to="/login" className="btn" style={{ width: '100%' }}>Se connecter pour postuler</Link>
               )}
-              {session?.role === 'CANDIDAT' && (
-                <button style={{ width: '100%' }} onClick={postuler}>Postuler</button>
+              {estCandidat && !dejaPostule && (
+                <>
+                  <label className="formulaire" style={{ marginBottom: 10 }}>Lettre de motivation (facultative)
+                    <textarea value={lettre} onChange={(e) => setLettre(e.target.value)} rows={4} maxLength={5000} />
+                  </label>
+                  <button style={{ width: '100%' }} onClick={postuler} disabled={envoi}>{envoi ? 'Envoi…' : 'Postuler'}</button>
+                  <p className="muted" style={{ marginTop: 8 }}>Pensez à importer votre CV dans « Mon espace » : l'IA en extrait vos compétences.</p>
+                </>
+              )}
+              {estCandidat && dejaPostule && !message && (
+                <div className="alerte alerte-info">Vous avez déjà postulé à cette offre.</div>
               )}
               {session && session.role !== 'CANDIDAT' && (
                 <p className="muted">Seuls les candidats peuvent postuler.</p>

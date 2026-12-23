@@ -22,3 +22,8 @@ def test_aucune_competence_correspondante():
     resultat = calculer_score(["Python"], ["Java", "React"])
     assert resultat["score"] == 0.0
     assert resultat["correspondantes"] == []
+
+
+def test_les_synonymes_comptent_comme_la_meme_competence():
+    resultat = calculer_score(["JS", "Postgres"], ["JavaScript", "PostgreSQL"])
+    assert resultat["score"] == 100.0
