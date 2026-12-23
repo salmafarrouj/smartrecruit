@@ -5,7 +5,7 @@ export default function OffreCard({ offre }) {
   return (
     <Link to={`/offres/${offre.id}`} className="carte-offre">
       <h3>{offre.titre}</h3>
-      <div className="muted">{offre.entreprise}</div>
+      <div className="muted">{offre.entreprise || 'Entreprise non renseignée'}</div>
       <div className="infos">
         <span>📍 {offre.localisation}</span>
         <span>📄 {offre.typeContrat}</span>

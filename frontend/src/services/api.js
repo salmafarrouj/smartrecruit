@@ -53,7 +53,16 @@ export const profilApi = {
 }
 
 export const offresApi = {
-  lister: () => apiFetch('/offres'),
+  // AB#18 : filtres facultatifs { q, ville, typeContrat }
+  lister: (filtres = {}) => {
+    const params = new URLSearchParams(Object.entries(filtres).filter(([, v]) => v))
+    const qs = params.toString()
+    return apiFetch(`/offres${qs ? `?${qs}` : ''}`)
+  },
   detail: (id) => apiFetch(`/offres/${id}`),
   publier: (offre) => apiFetch('/offres', { method: 'POST', body: JSON.stringify(offre) }),
+  // AB#17 : gestion de ses offres par le recruteur
+  mesOffres: () => apiFetch('/recruteur/offres'),
+  modifier: (id, offre) => apiFetch(`/offres/${id}`, { method: 'PUT', body: JSON.stringify(offre) }),
+  supprimer: (id) => apiFetch(`/offres/${id}`, { method: 'DELETE' }),
 }

@@ -1,21 +1,45 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext.jsx'
 import { CANDIDATURES_CANDIDAT, trouverOffre } from '../data/mock.js'
+import { offresApi } from '../services/api.js'
 
 export default function OffreDetailPage() {
   const { id } = useParams()
-  const { session } = useAuth()
-  const offre = trouverOffre(id)
+  const { session, modeDemo } = useAuth()
+  const [offre, setOffre] = useState(null)
+  const [chargement, setChargement] = useState(true)
+  const [demo, setDemo] = useState(false)
   const dejaPostule = CANDIDATURES_CANDIDAT.some((c) => c.offreId === Number(id))
   const [message, setMessage] = useState(null)
+
+  // AB#19 : détail de l'offre lu dans la base (GET /api/offres/{id})
+  useEffect(() => {
+    offresApi.detail(id)
+      .then((o) => { setOffre(o); setDemo(false) })
+      .catch((err) => {
+        if (err instanceof TypeError) {
+          setOffre(trouverOffre(id) || null) // serveur injoignable : offre d'exemple
+          setDemo(true)
+        } else {
+          setOffre(null) // 404 : l'offre n'existe pas
+        }
+      })
+      .finally(() => setChargement(false))
+  }, [id])
+
+  if (chargement) return <div className="carte vide">Chargement de l'offre…</div>
 
   if (!offre) {
     return <div className="carte vide">Cette offre n'existe pas. <Link to="/offres" className="btn-lien">Retour aux offres</Link></div>
   }
 
   const postuler = () => {
-    // Sera relié à POST /api/offres/{id}/candidatures (sprint candidatures)
+    // Sera relié à POST /api/offres/{id}/candidatures (sprint 5, AB#22)
+    if (!demo && !modeDemo) {
+      setMessage({ type: 'info', texte: 'La candidature en ligne arrive au sprint 5 (postuler à une offre).' })
+      return
+    }
     if (dejaPostule) {
       setMessage({ type: 'erreur', texte: 'Vous avez déjà postulé à cette offre.' })
     } else {
@@ -29,7 +53,7 @@ export default function OffreDetailPage() {
       <div className="grille-2">
         <div className="carte">
           <h1>{offre.titre}</h1>
-          <div className="muted">{offre.entreprise}</div>
+          <div className="muted">{offre.entreprise || 'Entreprise non renseignée'}</div>
           <div className="infos">
             <span>📍 {offre.localisation}</span>
             <span>📄 {offre.typeContrat}</span>

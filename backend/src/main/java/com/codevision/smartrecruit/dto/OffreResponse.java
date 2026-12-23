@@ -18,7 +18,8 @@ public record OffreResponse(
         LocalDate datePublication,
         LocalDate dateLimite,
         List<String> competences,
-        String entreprise) {
+        String entreprise,
+        int nombreCandidatures) {
 
     public static OffreResponse depuis(Offre offre) {
         var recruteur = offre.getRecruteur();
@@ -29,6 +30,7 @@ public record OffreResponse(
                 offre.getTypeContrat(), offre.getExperienceRequise(),
                 offre.getDatePublication(), offre.getDateLimite(),
                 offre.getCompetencesRequises().stream().map(Competence::getNom).sorted().toList(),
-                entreprise);
+                entreprise,
+                offre.getCandidatures() == null ? 0 : offre.getCandidatures().size());
     }
 }
