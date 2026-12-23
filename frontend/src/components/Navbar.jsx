@@ -30,7 +30,7 @@ export default function Navbar() {
             {(LIENS[session.role] || []).map((l) => (
               <NavLink key={l.to} to={l.to} end>{l.texte}</NavLink>
             ))}
-            <span className="utilisateur">{session.email}</span>
+            <span className="utilisateur" title={session.email}>{session.prenom ? `${session.prenom} ${session.nom}` : session.email}</span>
             <button className="btn-secondaire btn-petit" onClick={deconnexion}>Se déconnecter</button>
           </>
         ) : (

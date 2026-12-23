@@ -34,6 +34,12 @@ public class OffreService {
 
     @Transactional
     public OffreResponse publier(OffreRequest demande) {
+        return publier(demande, demande.recruteurId());
+    }
+
+    /** Publie l'offre pour le recruteur indiqué (le recruteur connecté, côté API). */
+    @Transactional
+    public OffreResponse publier(OffreRequest demande, Long recruteurId) {
         Offre offre = new Offre();
         offre.setTitre(demande.titre().trim());
         offre.setDescription(demande.description().trim());
@@ -41,7 +47,7 @@ public class OffreService {
         offre.setTypeContrat(demande.typeContrat());
         offre.setExperienceRequise(demande.experienceRequise() == null ? 0 : demande.experienceRequise());
         offre.setDateLimite(demande.dateLimite());
-        offre.setRecruteur(trouverRecruteur(demande.recruteurId()));
+        offre.setRecruteur(trouverRecruteur(recruteurId));
 
         for (String nom : demande.competences()) {
             offre.getCompetencesRequises().add(trouverOuCreerCompetence(nom.trim()));
