@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext.jsx'
-import { profilApi } from '../../services/api.js'
+import { candidatApi, profilApi } from '../../services/api.js'
 import StatCard from '../../components/StatCard.jsx'
 import StatusBadge from '../../components/StatusBadge.jsx'
 import { CANDIDATURES_CANDIDAT, PROFIL_CANDIDAT, trouverOffre } from '../../data/mock.js'
@@ -30,20 +30,31 @@ export default function DashboardCandidat() {
   const [erreurProfil, setErreurProfil] = useState('')
   const [nouvelleCompetence, setNouvelleCompetence] = useState('')
   const [messageProfil, setMessageProfil] = useState('')
-  const [cv, setCv] = useState(modeDemo ? PROFIL_CANDIDAT.cv : null)
+  // Mode démo : nom du fichier ; vrai compte : { nomFichier, dateImport, competencesDetectees, sourceAnalyse }
+  const [cv, setCv] = useState(modeDemo ? { nomFichier: PROFIL_CANDIDAT.cv, competencesDetectees: [] } : null)
   const [erreurCv, setErreurCv] = useState('')
+  const [envoiCv, setEnvoiCv] = useState(false)
+  const [messageCv, setMessageCv] = useState('')
 
-  // Les candidatures seront lues dans la base au sprint 5 (AB#22) ; en attendant, seul le mode démo en affiche
-  const candidatures = modeDemo ? CANDIDATURES_CANDIDAT : []
+  // AB#26 : mes candidatures et leur statut (GET /api/candidat/candidatures)
+  const [mesCandidatures, setMesCandidatures] = useState([])
+  const candidatures = modeDemo
+    ? CANDIDATURES_CANDIDAT.map((c) => {
+      const offre = trouverOffre(c.offreId)
+      return { ...c, offreTitre: offre.titre, entreprise: offre.entreprise }
+    })
+    : mesCandidatures
   const enCours = candidatures.filter((c) => !['ACCEPTEE', 'REFUSEE'].includes(c.statut)).length
   const entretiens = candidatures.filter((c) => c.statut === 'ENTRETIEN' || c.statut === 'PRESELECTIONNEE').length
 
-  // AB#14 : chargement du vrai profil depuis l'API (GET /api/profil)
+  // AB#14 : chargement du vrai profil depuis l'API (GET /api/profil), puis du CV et des candidatures
   useEffect(() => {
     if (modeDemo) return
     profilApi.lire()
       .then((p) => setProfil(versFormulaire(p)))
       .catch(() => setErreurProfil('Impossible de charger votre profil.'))
+    candidatApi.monCv().then(setCv).catch(() => setCv(null)) // 404 : aucun CV importé
+    candidatApi.mesCandidatures().then(setMesCandidatures).catch(() => setMesCandidatures([]))
   }, [modeDemo])
 
   const changer = (e) => setProfil({ ...profil, [e.target.name]: e.target.value })
@@ -78,10 +89,14 @@ export default function DashboardCandidat() {
     }
   }
 
-  const choisirCv = (e) => {
+  // AB#21 : import du CV PDF (5 Mo maximum) ; AB#31 : le module IA en extrait les compétences
+  const choisirCv = async (e) => {
     const fichier = e.target.files[0]
+    e.target.value = '' // permet de choisir à nouveau le même fichier
     if (!fichier) return
-    if (fichier.type !== 'application/pdf') {
+    setErreurCv('')
+    setMessageCv('')
+    if (fichier.type !== 'application/pdf' && !fichier.name.toLowerCase().endsWith('.pdf')) {
       setErreurCv('Seuls les fichiers PDF sont acceptés.')
       return
     }
@@ -89,10 +104,24 @@ export default function DashboardCandidat() {
       setErreurCv('Le fichier ne doit pas dépasser 5 Mo.')
       return
     }
-    setErreurCv('')
-    // Sera relié à POST /api/candidats/me/cv
-    setCv(fichier.name)
+    if (modeDemo) {
+      setCv({ nomFichier: fichier.name, competencesDetectees: [] })
+      setMessageCv('CV sélectionné (mode démonstration : non envoyé au serveur).')
+      return
+    }
+    setEnvoiCv(true)
+    try {
+      const resultat = await candidatApi.importerCv(fichier)
+      setCv(resultat)
+      setMessageCv(`CV importé et analysé : ${resultat.competencesDetectees.length} compétence(s) détectée(s).`)
+    } catch (err) {
+      setErreurCv(`L'import a échoué : ${err.message}`)
+    } finally {
+      setEnvoiCv(false)
+    }
   }
+
+  const voirMonCv = () => candidatApi.ouvrirMonCv().catch((err) => setErreurCv(err.message))
 
   return (
     <>
@@ -127,17 +156,14 @@ export default function DashboardCandidat() {
               {candidatures.length === 0 && (
                 <tr><td colSpan="4" className="vide">Vous n'avez pas encore postulé. <Link to="/offres" className="btn-lien">Voir les offres</Link></td></tr>
               )}
-              {candidatures.map((c) => {
-                const offre = trouverOffre(c.offreId)
-                return (
-                  <tr key={c.id}>
-                    <td><Link to={`/offres/${offre.id}`} className="btn-lien">{offre.titre}</Link></td>
-                    <td>{offre.entreprise}</td>
-                    <td>{new Date(c.datePostulation).toLocaleDateString('fr-FR')}</td>
-                    <td><StatusBadge statut={c.statut} /></td>
-                  </tr>
-                )
-              })}
+              {candidatures.map((c) => (
+                <tr key={c.id}>
+                  <td><Link to={`/offres/${c.offreId}`} className="btn-lien">{c.offreTitre}</Link></td>
+                  <td>{c.entreprise || '—'}</td>
+                  <td>{new Date(c.datePostulation).toLocaleDateString('fr-FR')}</td>
+                  <td><StatusBadge statut={c.statut} /></td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
@@ -187,16 +213,29 @@ export default function DashboardCandidat() {
       {onglet === 'cv' && (
         <div className="carte">
           <h2>Mon CV</h2>
-          {cv && <div className="alerte alerte-info" style={{ marginBottom: 16 }}>CV {modeDemo ? 'actuel' : 'sélectionné'} : <strong>{cv}</strong></div>}
-          {!modeDemo && <p className="muted">L'enregistrement du CV sur le serveur arrive au sprint 5 (import du CV en PDF).</p>}
+          {cv && (
+            <div className="alerte alerte-info" style={{ marginBottom: 16 }}>
+              CV actuel : <strong>{cv.nomFichier}</strong>
+              {cv.dateImport && <> – importé le {new Date(cv.dateImport).toLocaleDateString('fr-FR')}</>}
+              {!modeDemo && <> – <button type="button" className="btn-lien" onClick={voirMonCv}>Voir le PDF</button></>}
+            </div>
+          )}
+          {cv && cv.competencesDetectees?.length > 0 && (
+            <div style={{ marginBottom: 16 }}>
+              <p><strong>Compétences détectées par l'IA</strong> <span className="muted">({cv.sourceAnalyse})</span></p>
+              <div className="tags">{cv.competencesDetectees.map((c) => <span key={c} className="tag tag-vert">{c}</span>)}</div>
+              <p className="muted">Elles s'ajoutent aux compétences de votre profil pour calculer votre score de matching.</p>
+            </div>
+          )}
           <div className="zone-cv">
             <p>Importez votre CV au format <strong>PDF</strong> (5 Mo maximum).</p>
-            <p className="muted">Le module IA en extraira vos compétences pour calculer votre score de matching.</p>
-            <label className="btn" style={{ display: 'inline-flex' }}>
-              Choisir un fichier
-              <input type="file" accept="application/pdf" onChange={choisirCv} hidden />
+            <p className="muted">Le module IA en extrait vos compétences pour calculer votre score de matching.</p>
+            <label className="btn" style={{ display: 'inline-flex', opacity: envoiCv ? 0.6 : 1 }}>
+              {envoiCv ? 'Analyse en cours…' : cv ? 'Remplacer mon CV' : 'Choisir un fichier'}
+              <input type="file" accept="application/pdf" onChange={choisirCv} disabled={envoiCv} hidden />
             </label>
           </div>
+          {messageCv && <div className="alerte alerte-succes" style={{ marginTop: 14 }}>{messageCv}</div>}
           {erreurCv && <div className="alerte alerte-erreur" style={{ marginTop: 14 }}>{erreurCv}</div>}
         </div>
       )}

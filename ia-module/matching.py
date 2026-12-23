@@ -1,13 +1,15 @@
-"""Calcul simple du score de matching entre les compétences d'un CV et celles d'une offre.
+"""Calcul du score de matching entre les compétences d'un candidat et celles d'une offre.
 
 Exemple : l'offre demande 4 compétences, le candidat en a 3 -> score = 75 %.
+Les synonymes sont regroupés (JS = JavaScript, Postgres = PostgreSQL…).
 Le score est une aide à la décision, pas une décision automatique.
 """
+from competences import normaliser_competence
 
 
 def normaliser(competences):
-    """Met les compétences en minuscules et retire les espaces inutiles."""
-    return {c.strip().lower() for c in competences if c and c.strip()}
+    """Clés de comparaison des compétences (minuscules, synonymes regroupés)."""
+    return {normaliser_competence(c) for c in competences if c and c.strip()}
 
 
 def calculer_score(competences_cv, competences_offre):
