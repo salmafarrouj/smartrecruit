@@ -25,14 +25,16 @@ const versFormulaire = (p) => ({
 export default function DashboardCandidat() {
   const [onglet, setOnglet] = useState('candidatures')
   const { modeDemo, mettreAJour } = useAuth()
-  const [profil, setProfil] = useState(versFormulaire(PROFIL_DEMO))
+  // Les données de démonstration ne servent qu'en mode démo ; un vrai compte part d'un profil vide
+  const [profil, setProfil] = useState(versFormulaire(modeDemo ? PROFIL_DEMO : {}))
   const [erreurProfil, setErreurProfil] = useState('')
   const [nouvelleCompetence, setNouvelleCompetence] = useState('')
   const [messageProfil, setMessageProfil] = useState('')
-  const [cv, setCv] = useState(PROFIL_CANDIDAT.cv)
+  const [cv, setCv] = useState(modeDemo ? PROFIL_CANDIDAT.cv : null)
   const [erreurCv, setErreurCv] = useState('')
 
-  const candidatures = CANDIDATURES_CANDIDAT
+  // Les candidatures seront lues dans la base au sprint 5 (AB#22) ; en attendant, seul le mode démo en affiche
+  const candidatures = modeDemo ? CANDIDATURES_CANDIDAT : []
   const enCours = candidatures.filter((c) => !['ACCEPTEE', 'REFUSEE'].includes(c.statut)).length
   const entretiens = candidatures.filter((c) => c.statut === 'ENTRETIEN' || c.statut === 'PRESELECTIONNEE').length
 
@@ -122,6 +124,9 @@ export default function DashboardCandidat() {
               <tr><th>Offre</th><th>Entreprise</th><th>Date</th><th>Statut</th></tr>
             </thead>
             <tbody>
+              {candidatures.length === 0 && (
+                <tr><td colSpan="4" className="vide">Vous n'avez pas encore postulé. <Link to="/offres" className="btn-lien">Voir les offres</Link></td></tr>
+              )}
               {candidatures.map((c) => {
                 const offre = trouverOffre(c.offreId)
                 return (
@@ -182,7 +187,8 @@ export default function DashboardCandidat() {
       {onglet === 'cv' && (
         <div className="carte">
           <h2>Mon CV</h2>
-          {cv && <div className="alerte alerte-info" style={{ marginBottom: 16 }}>CV actuel : <strong>{cv}</strong></div>}
+          {cv && <div className="alerte alerte-info" style={{ marginBottom: 16 }}>CV {modeDemo ? 'actuel' : 'sélectionné'} : <strong>{cv}</strong></div>}
+          {!modeDemo && <p className="muted">L'enregistrement du CV sur le serveur arrive au sprint 5 (import du CV en PDF).</p>}
           <div className="zone-cv">
             <p>Importez votre CV au format <strong>PDF</strong> (5 Mo maximum).</p>
             <p className="muted">Le module IA en extraira vos compétences pour calculer votre score de matching.</p>
