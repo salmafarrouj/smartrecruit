@@ -1,15 +1,21 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import { useAuth } from '../context/AuthContext.jsx'
+import { authApi } from '../services/api.js'
+
+const ESPACE = { CANDIDAT: '/candidat', RECRUTEUR: '/recruteur' }
 
 export default function RegisterPage() {
   const [role, setRole] = useState('CANDIDAT')
   const [form, setForm] = useState({ prenom: '', nom: '', email: '', motDePasse: '', confirmation: '', entreprise: '' })
   const [erreur, setErreur] = useState('')
-  const [succes, setSucces] = useState(false)
+  const [envoi, setEnvoi] = useState(false)
+  const { connecter } = useAuth()
+  const navigate = useNavigate()
 
   const changer = (e) => setForm({ ...form, [e.target.name]: e.target.value })
 
-  const envoyer = (e) => {
+  const envoyer = async (e) => {
     e.preventDefault()
     if (form.motDePasse.length < 8) {
       setErreur('Le mot de passe doit contenir au moins 8 caractères.')
@@ -20,20 +26,26 @@ export default function RegisterPage() {
       return
     }
     setErreur('')
-    // Sera relié à POST /api/auth/register (sprint authentification)
-    setSucces(true)
-  }
-
-  if (succes) {
-    return (
-      <div className="auth">
-        <div className="carte">
-          <h1>Compte créé</h1>
-          <div className="alerte alerte-succes">Votre compte {role === 'CANDIDAT' ? 'candidat' : 'recruteur'} a bien été créé.</div>
-          <p><Link to="/login" className="btn">Se connecter</Link></p>
-        </div>
-      </div>
-    )
+    setEnvoi(true)
+    try {
+      // AB#10 (candidat) et AB#11 (recruteur et son entreprise) : création du compte par l'API
+      const reponse = await authApi.register({
+        role,
+        prenom: form.prenom,
+        nom: form.nom,
+        email: form.email,
+        motDePasse: form.motDePasse,
+        entreprise: role === 'RECRUTEUR' ? form.entreprise : null,
+      })
+      connecter(reponse) // le compte est créé et l'utilisateur est connecté directement
+      navigate(ESPACE[reponse.utilisateur.role])
+    } catch (err) {
+      setErreur(err instanceof TypeError
+        ? "Serveur injoignable : l'inscription n'est pas possible pour le moment."
+        : err.message)
+    } finally {
+      setEnvoi(false)
+    }
   }
 
   return (
@@ -63,7 +75,7 @@ export default function RegisterPage() {
           <label>Mot de passe<input type="password" name="motDePasse" value={form.motDePasse} onChange={changer} required /></label>
           <label>Confirmer le mot de passe<input type="password" name="confirmation" value={form.confirmation} onChange={changer} required /></label>
           {erreur && <div className="alerte alerte-erreur">{erreur}</div>}
-          <button type="submit">Créer mon compte</button>
+          <button type="submit" disabled={envoi}>{envoi ? 'Création…' : 'Créer mon compte'}</button>
         </form>
         <p className="muted">Déjà inscrit ? <Link to="/login" className="btn-lien">Se connecter</Link></p>
       </div>
