@@ -1,0 +1,122 @@
+# Agent SmartRecruit : d'une user story Azure Boards à une pull request.
+#
+# Deux façons de le lancer :
+#   - automatiquement : toutes les 30 minutes (jours ouvrés), il prend la plus ancienne
+#     user story à l'état « To Do » qui porte le tag « agent » dans Azure Boards ;
+#   - à la main : Actions > Agent SmartRecruit > Run workflow, avec le numéro de la user story.
+# L'agent développe sur une branche agent/AB<id>, vérifie son code, puis ouvre une pull request
+# vers develop. Après relecture et fusion (develop puis main), Azure Pipelines déploie.
+# Documentation : docs/agent.md
+name: Agent SmartRecruit
+
+on:
+  workflow_dispatch:
+    inputs:
+      work_item_id:
+        description: "Numéro de la user story (vide = prochaine user story taguée « agent »)"
+        required: false
+      modele:
+        description: "Modèle d'IA (GitHub Models)"
+        required: false
+        default: openai/gpt-4.1
+  schedule:
+    - cron: "*/30 7-18 * * 1-5"   # heures UTC
+
+permissions:
+  contents: write        # pousser la branche de l'agent
+  pull-requests: write   # ouvrir la pull request
+  models: read           # appeler GitHub Models avec le jeton intégré
+  actions: write         # lancer la CI sur la branche de l'agent
+
+concurrency:
+  group: agent-smartrecruit
+  cancel-in-progress: false
+
+env:
+  AZDO_ORG: codevision-smartrecruit
+  AZDO_PROJECT: SmartRecruit
+
+jobs:
+  selection:
+    name: Choisir la user story
+    runs-on: ubuntu-latest
+    outputs:
+      id: ${{ steps.choix.outputs.id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: agent
+      - id: choix
+        env:
+          AZURE_DEVOPS_PAT: ${{ secrets.AZURE_DEVOPS_PAT }}
+        run: python agent/agent.py selection --id "${{ inputs.work_item_id }}"
+
+  developpement:
+    name: Développer AB#${{ needs.selection.outputs.id }}
+    needs: selection
+    if: needs.selection.outputs.id != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      ID: ${{ needs.selection.outputs.id }}
+      AZURE_DEVOPS_PAT: ${{ secrets.AZURE_DEVOPS_PAT }}
+      GITHUB_TOKEN: ${{ github.token }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: develop
+          fetch-depth: 0
+      - run: echo "SORTIE=$RUNNER_TEMP/agent" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: L'agent développe la user story
+        id: agent
+        run: python agent/agent.py developper --id "$ID" --sortie "$SORTIE" --modele "${{ inputs.modele || 'openai/gpt-4.1' }}"
+
+      - name: Créer la branche et la pull request
+        id: pr
+        run: |
+          BRANCHE="agent/AB${ID}"
+          if git ls-remote --exit-code --heads origin "$BRANCHE" > /dev/null; then
+            BRANCHE="agent/AB${ID}-run${GITHUB_RUN_NUMBER}"
+          fi
+          git config user.name "Agent SmartRecruit"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$BRANCHE"
+          xargs -a "$SORTIE/fichiers.txt" git add --
+          git commit -F "$SORTIE/commit.txt"
+          git push origin "$BRANCHE"
+          BROUILLON=""
+          if [ "${{ steps.agent.outputs.succes }}" != "true" ]; then BROUILLON="--draft"; fi
+          URL=$(gh pr create --base develop --head "$BRANCHE" \
+                --title "$(cat "$SORTIE/titre.txt")" --body-file "$SORTIE/pr.md" $BROUILLON)
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+          # Une pull request ouverte avec le jeton intégré ne déclenche pas la CI d'elle-même :
+          # on la lance explicitement sur la branche de l'agent.
+          gh workflow run ci.yml --ref "$BRANCHE" || echo "::warning::CI non lancée automatiquement"
+          {
+            echo "### 🤖 Pull request ouverte : $URL"
+            echo
+            cat "$SORTIE/pr.md"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Informer Azure Boards
+        run: python agent/agent.py terminer --id "$ID" --pr "${{ steps.pr.outputs.url }}" --sortie "$SORTIE"
+
+      - name: Signaler l'échec dans Azure Boards
+        if: failure()
+        run: python agent/agent.py echec --id "$ID"

@@ -110,4 +110,71 @@ Détails : [docs/devops.md](docs/devops.md)
 
 ### Azure DevOps
 
-- **Azure Boards** : backlog de 7 epics et 30 user stories répartis en 8 sprints. Le dépôt GitHub est connecté : un commit ou une pull request contenant
+- **Azure Boards** : backlog de 7 epics et 30 user stories répartis en 8 sprints. Le dépôt GitHub est connecté : un commit ou une pull request contenant `AB#<numéro>` est relié automatiquement à la user story.
+- **Azure Pipelines** (`azure-pipelines.yml`) : à chaque pull request, la CI compile et teste le back-end, le front-end et le module IA. À chaque fusion dans `main`, le pipeline déploie sur Azure App Service (environnement `production`).
+- **Hébergement Azure** : PostgreSQL Flexible Server, deux Web Apps (API et site) sur un plan App Service F1. Les secrets (mot de passe de la base, clé JWT) sont des variables d'environnement Azure, jamais dans le code.
+
+Détails : [docs/azure.md](docs/azure.md)
+
+### Agent IA : de la user story au déploiement
+
+Un agent (`agent/`, workflow `.github/workflows/agent.yml`) transforme une user story d'Azure Boards en pull request :
+
+1. on crée une user story avec le tag `agent` dans Azure Boards (ou on lance l'agent à la main avec son numéro) ;
+2. l'agent la lit, la passe à l'état *Doing*, prépare un plan et écrit le code avec un modèle d'IA (GitHub Models) ;
+3. il lance les vérifications (tests, lint, build) et corrige ses erreurs ;
+4. il ouvre une pull request vers `develop` et commente la user story ;
+5. l'équipe relit et fusionne : Azure Pipelines déploie automatiquement.
+
+Détails : [docs/agent.md](docs/agent.md)
+
+## Installation et lancement
+
+### Avec Docker (le plus simple)
+
+```bash
+docker compose up --build
+```
+
+Front-end : http://localhost:5173 · API : http://localhost:8080/api/health · Module IA : http://localhost:8000/docs
+
+### Sans Docker
+
+Prérequis : Java 17, Maven, Node.js 22, PostgreSQL 16, Python 3.12.
+
+```bash
+# 1. Back-end (port 8080) – créer d'abord la base PostgreSQL "smartrecruit"
+cd backend
+mvn spring-boot:run
+
+# 2. Front-end (port 5173)
+cd frontend
+npm install
+npm run dev
+
+# 3. Module IA (port 8000), facultatif : sans lui, le back-end analyse les CV lui-même
+cd ia-module
+pip install -r requirements.txt
+uvicorn app:app --reload --port 8000
+```
+
+## Avancement
+
+| Sprint | Contenu | État |
+|---|---|---|
+| 1 | Analyse des besoins et cahier des charges | ✅ Terminé |
+| 2 | Conception UML, dépôt Git, DevOps, interfaces | ✅ Terminé |
+| 3 | Authentification JWT et profils | ✅ Terminé |
+| 4 | Gestion des offres d'emploi | ✅ Terminé |
+| 5 | Import et analyse des CV | ✅ Terminé |
+| 6 | Candidatures et suivi | ✅ Terminé |
+| 7 | IA : score de matching, espace recruteur | ✅ Terminé |
+| 8 | Administration, statistiques, agent IA, soutenance | 🔄 En cours (rapport et soutenance) |
+
+## Documentation
+
+- [Cahier des charges](docs/Cahier_des_charges_SmartRecruit.pdf)
+- [Diagrammes UML](docs/uml)
+- [DevOps (GitHub Actions, Docker)](docs/devops.md)
+- [Azure (Boards, base, App Service, Pipelines)](docs/azure.md)
+- [Agent IA](docs/agent.md)
