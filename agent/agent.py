@@ -31,7 +31,7 @@ EXTENSIONS_AUTORISEES = {".java", ".jsx", ".js", ".css", ".py", ".md"}
 FICHIERS_INTERDITS = {"application.properties", "pom.xml", "package.json", "package-lock.json",
                       "requirements.txt", "Dockerfile", ".env"}
 MAX_FICHIERS = 8
-BUDGET = int(os.environ.get("AGENT_BUDGET_CARACTERES", "60000"))
+BUDGET = int(os.environ.get("AGENT_BUDGET_CARACTERES", "40000"))
 CORRECTIONS = int(os.environ.get("AGENT_CORRECTIONS", "2"))
 
 SYSTEME = f"""Tu es l'agent de développement de l'équipe CodeVision sur le projet SmartRecruit.
