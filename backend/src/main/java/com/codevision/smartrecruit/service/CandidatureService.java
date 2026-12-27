@@ -20,6 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -28,6 +29,7 @@ import java.util.Set;
 /**
  * Candidatures : postuler (AB#22), suivre ses candidatures (AB#26),
  * consulter les candidatures reçues avec le score de matching (AB#23, AB#33) et changer leur statut (AB#24).
+ * Le score est recalculé quand le candidat importe un nouveau CV ou modifie les compétences de son profil.
  */
 @Service
 public class CandidatureService {
@@ -64,7 +66,7 @@ public class CandidatureService {
         candidature.setOffre(offre);
         candidature.setStatut(StatutCandidature.EN_ATTENTE);
         candidature.setLettreMotivation(lettreMotivation == null || lettreMotivation.isBlank() ? null : lettreMotivation.trim());
-        candidature.setMatching(calculerMatching(candidature));
+        mettreAJourMatching(candidature);
         return MaCandidatureResponse.depuis(candidatures.save(candidature));
     }
 
@@ -107,6 +109,21 @@ public class CandidatureService {
         return cv;
     }
 
+    /**
+     * Recalcule le score de matching de toutes les candidatures du candidat.
+     * Appelé après l'import d'un CV (CvService) ou la modification des compétences du profil (ProfilService),
+     * pour que le recruteur voie toujours un score à jour.
+     *
+     * @return le nombre de candidatures mises à jour
+     */
+    @Transactional
+    public int recalculerScores(Long candidatId) {
+        List<Candidature> liste = candidatures.findByCandidatId(candidatId);
+        liste.forEach(this::mettreAJourMatching);
+        candidatures.saveAll(liste);
+        return liste.size();
+    }
+
     /** Compétences du candidat = celles de son profil + celles détectées dans son CV. */
     static Set<String> competencesDuCandidat(Candidat candidat) {
         Set<String> competences = new LinkedHashSet<>();
@@ -117,16 +134,18 @@ public class CandidatureService {
         return competences;
     }
 
-    private Matching calculerMatching(Candidature candidature) {
+    /** Calcule le score et l'enregistre dans le matching de la candidature (créé s'il n'existe pas encore). */
+    private void mettreAJourMatching(Candidature candidature) {
         List<String> competencesOffre = candidature.getOffre().getCompetencesRequises().stream()
                 .map(Competence::getNom).toList();
         ResultatMatching resultat = ia.calculerMatching(competencesDuCandidat(candidature.getCandidat()), competencesOffre);
-        Matching matching = new Matching();
+        Matching matching = candidature.getMatching() != null ? candidature.getMatching() : new Matching();
         matching.setCandidature(candidature);
         matching.setScore(resultat.score());
         matching.setCompetencesCorrespondantes(Listes.versTexte(resultat.correspondantes()));
         matching.setCompetencesManquantes(Listes.versTexte(resultat.manquantes()));
-        return matching;
+        matching.setDateCalcul(LocalDateTime.now());
+        candidature.setMatching(matching);
     }
 
     private Candidature trouverPourRecruteur(Long recruteurId, Long candidatureId) {
