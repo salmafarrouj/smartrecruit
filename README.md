@@ -121,7 +121,7 @@ Détails : [docs/azure.md](docs/azure.md)
 Un agent (`agent/`, workflow `.github/workflows/agent.yml`) transforme une user story d'Azure Boards en pull request :
 
 1. on crée une user story avec le tag `agent` dans Azure Boards (ou on lance l'agent à la main avec son numéro) ;
-2. l'agent la lit, la passe à l'état *Doing*, prépare un plan et écrit le code avec un modèle d'IA (GitHub Models) ;
+2. l'agent la lit, la passe à l'état *Doing*, prépare un plan et écrit le code avec un modèle d'IA (API Gemini) ;
 3. il lance les vérifications (tests, lint, build) et corrige ses erreurs ;
 4. il ouvre une pull request vers `develop` et commente la user story ;
 5. l'équipe relit et fusionne : Azure Pipelines déploie automatiquement.
