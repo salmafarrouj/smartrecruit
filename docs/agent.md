@@ -86,7 +86,8 @@ Exemple de démonstration :
 ## Limites
 
 - Offre gratuite de l'API Gemini : nombre de requêtes limité par minute et par jour. L'agent attend et réessaie automatiquement en cas de limite par minute ; si le quota du jour est atteint, relancer plus tard. Avec l'offre gratuite, Google peut utiliser les échanges pour améliorer ses services : ne jamais mettre de données personnelles ni de secrets dans une user story.
-- L'agent montre au modèle 8 fichiers au plus (60 000 caractères).
+- Si le modèle est surchargé (erreur 503) ou ne répond pas dans les 3 minutes, l'agent réessaie 3 fois, puis passe au modèle de secours `gemini-flash-lite-latest` (variable `AGENT_MODELES_SECOURS`). Il demande au modèle une réflexion courte (`reasoning_effort: low`) pour répondre plus vite.
+- L'agent montre au modèle 8 fichiers au plus (40 000 caractères).
 - GitHub Models, prévu au départ, a été arrêté par GitHub le 30 juillet 2026 ; le client est compatible OpenAI, donc un autre fournisseur peut remplacer Gemini en changeant `AGENT_API_URL` et le modèle.
 - Il convient aux évolutions ciblées (un affichage, un filtre, un champ, une règle de validation), pas à un sprint entier.
 - Le code proposé peut être imparfait : c'est pour cela que la relecture et la CI restent obligatoires.
