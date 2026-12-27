@@ -16,16 +16,15 @@ on:
         description: "Numéro de la user story (vide = prochaine user story taguée « agent »)"
         required: false
       modele:
-        description: "Modèle d'IA (GitHub Models)"
+        description: "Modèle d'IA (API Gemini)"
         required: false
-        default: openai/gpt-4.1
+        default: gemini-flash-latest
   schedule:
     - cron: "*/30 7-18 * * 1-5"   # heures UTC
 
 permissions:
   contents: write        # pousser la branche de l'agent
   pull-requests: write   # ouvrir la pull request
-  models: read           # appeler GitHub Models avec le jeton intégré
   actions: write         # lancer la CI sur la branche de l'agent
 
 concurrency:
@@ -60,7 +59,7 @@ jobs:
     env:
       ID: ${{ needs.selection.outputs.id }}
       AZURE_DEVOPS_PAT: ${{ secrets.AZURE_DEVOPS_PAT }}
-      GITHUB_TOKEN: ${{ github.token }}
+      AGENT_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
@@ -85,7 +84,7 @@ jobs:
 
       - name: L'agent développe la user story
         id: agent
-        run: python agent/agent.py developper --id "$ID" --sortie "$SORTIE" --modele "${{ inputs.modele || 'openai/gpt-4.1' }}"
+        run: python agent/agent.py developper --id "$ID" --sortie "$SORTIE" --modele "${{ inputs.modele || 'gemini-flash-latest' }}"
 
       - name: Créer la branche et la pull request
         id: pr

@@ -121,3 +121,69 @@ def test_refuse_une_user_story_terminee(agent, tmp_path):
     us.write_text(json.dumps({"id": 5, "titre": "Fini", "description": "", "criteres": "", "etat": "Done"}), encoding="utf-8")
     code = agent.main(["developper", "--id", "5", "--sortie", str(tmp_path / "s"), "--hors-ligne", "--user-story", str(us)])
     assert code == 1
+
+
+# ------------------------------------------------- client HTTP (serveur local simulé)
+import http.server  # noqa: E402
+import threading  # noqa: E402
+
+from modele_ia import ErreurModele, ModeleIA  # noqa: E402
+
+
+def _serveur(reponses):
+    """Petit serveur HTTP local qui renvoie les réponses données, dans l'ordre."""
+    recues = []
+
+    class Gestion(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            recues.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+            code, corps = reponses.pop(0)
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(corps.encode())
+
+        def log_message(self, *args):
+            pass
+
+    serveur = http.server.HTTPServer(("127.0.0.1", 0), Gestion)
+    threading.Thread(target=serveur.serve_forever, daemon=True).start()
+    return f"http://127.0.0.1:{serveur.server_port}/chat/completions", recues, serveur
+
+
+def _choix(contenu):
+    return json.dumps({"choices": [{"message": {"content": contenu}}]})
+
+
+def test_client_renvoie_le_json_du_modele():
+    url, recues, serveur = _serveur([(200, _choix('{"plan": ["a"]}'))])
+    try:
+        modele = ModeleIA(modele="gemini-test", cle="cle-test", url=url)
+        assert modele.demander_json("sys", "util") == {"plan": ["a"]}
+        assert recues[0]["model"] == "gemini-test" and recues[0]["response_format"] == {"type": "json_object"}
+    finally:
+        serveur.shutdown()
+
+
+def test_client_reessaie_sans_mode_json_si_refuse():
+    url, recues, serveur = _serveur([(400, '{"error": "response_format not supported"}'), (200, _choix('{"ok": true}'))])
+    try:
+        assert ModeleIA(modele="m", cle="c", url=url).demander_json("s", "u") == {"ok": True}
+        assert "response_format" not in recues[1]
+    finally:
+        serveur.shutdown()
+
+
+def test_client_message_clair_si_reponse_vide():
+    url, _, serveur = _serveur([(200, "")])
+    try:
+        with pytest.raises(ErreurModele, match="Réponse inattendue"):
+            ModeleIA(modele="m", cle="c", url=url).demander_json("s", "u")
+    finally:
+        serveur.shutdown()
+
+
+def test_client_exige_une_cle(monkeypatch):
+    monkeypatch.delenv("AGENT_REPONSES_SIMULEES", raising=False)
+    with pytest.raises(ErreurModele, match="GEMINI_API_KEY"):
+        ModeleIA(modele="m", cle="").demander_json("s", "u")

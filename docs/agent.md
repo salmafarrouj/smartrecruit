@@ -23,7 +23,7 @@ User story liée au déploiement  ◄──────────────�
 | `.github/workflows/agent.yml` | Lance l'agent (à la main ou toutes les 30 minutes), crée la branche et la pull request |
 | `agent/agent.py` | Logique de l'agent : plan, code, vérifications, corrections, description de la PR |
 | `agent/azure_boards.py` | Lecture et commentaires des user stories (API REST Azure DevOps) |
-| `agent/modele_ia.py` | Appel du modèle d'IA via **GitHub Models** (gratuit, jeton intégré `GITHUB_TOKEN`) |
+| `agent/modele_ia.py` | Appel du modèle d'IA : **API Gemini** de Google (offre gratuite), au format compatible OpenAI |
 | `agent/contexte.md` | Carte du projet donnée au modèle : architecture, conventions, règles |
 | `agent/test_agent.py` | Tests de l'agent (`python -m pytest agent`) |
 
@@ -33,7 +33,7 @@ Aucune dépendance à installer : l'agent n'utilise que la bibliothèque standar
 
 - **Relecture humaine obligatoire** : l'agent ouvre une pull request, il ne fusionne jamais. Si ses vérifications échouent, la PR est ouverte en brouillon.
 - **Fichiers autorisés** : seulement `backend/src`, `frontend/src`, `ia-module` et `docs`. L'agent ne peut modifier ni les workflows, ni `azure-pipelines.yml`, ni `pom.xml` / `package.json` (pas de nouvelle dépendance), ni `application.properties`.
-- **Secrets** : le jeton Azure DevOps est un secret GitHub (`AZURE_DEVOPS_PAT`) ; l'accès au modèle d'IA utilise le jeton temporaire du workflow. Rien n'est écrit dans le code.
+- **Secrets** : le jeton Azure DevOps (`AZURE_DEVOPS_PAT`) et la clé de l'API Gemini (`GEMINI_API_KEY`) sont des secrets GitHub, jamais écrits dans le code ; la pull request est ouverte avec le jeton temporaire du workflow.
 - **Traçabilité** : branche `agent/AB<id>`, commit et PR contenant `AB#<id>`, commentaires dans la user story.
 
 ## Mise en place (une seule fois)
@@ -48,7 +48,12 @@ Aucune dépendance à installer : l'agent n'utilise que la bibliothèque standar
 GitHub → dépôt `smartrecruit` → **Settings** → **Secrets and variables** → **Actions** → **New repository secret** :
 nom `AZURE_DEVOPS_PAT`, valeur = le jeton copié.
 
-### 3. Autoriser le workflow à ouvrir des pull requests
+### 3. Clé de l'API Gemini
+1. Aller sur https://aistudio.google.com (compte Google) → **Get API key** → **Create API key**.
+2. GitHub → **Settings** → **Secrets and variables** → **Actions** → **New repository secret** :
+   nom `GEMINI_API_KEY`, valeur = la clé.
+
+### 4. Autoriser le workflow à ouvrir des pull requests
 GitHub → **Settings** → **Actions** → **General** → *Workflow permissions* :
 cocher **Read and write permissions** et **Allow GitHub Actions to create and approve pull requests** → **Save**.
 
@@ -80,6 +85,8 @@ Exemple de démonstration :
 
 ## Limites
 
-- Offre gratuite de GitHub Models : quotas journaliers et taille de demande limitée (environ 8 000 tokens). L'agent ne montre donc au modèle que 6 fichiers au plus (16 000 caractères). En cas de quota atteint, relancer plus tard ou choisir le modèle `openai/gpt-4.1-mini` au lancement manuel.
+- Offre gratuite de l'API Gemini : nombre de requêtes limité par minute et par jour. L'agent attend et réessaie automatiquement en cas de limite par minute ; si le quota du jour est atteint, relancer plus tard. Avec l'offre gratuite, Google peut utiliser les échanges pour améliorer ses services : ne jamais mettre de données personnelles ni de secrets dans une user story.
+- L'agent montre au modèle 8 fichiers au plus (60 000 caractères).
+- GitHub Models, prévu au départ, a été arrêté par GitHub le 30 juillet 2026 ; le client est compatible OpenAI, donc un autre fournisseur peut remplacer Gemini en changeant `AGENT_API_URL` et le modèle.
 - Il convient aux évolutions ciblées (un affichage, un filtre, un champ, une règle de validation), pas à un sprint entier.
 - Le code proposé peut être imparfait : c'est pour cela que la relecture et la CI restent obligatoires.

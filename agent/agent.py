@@ -30,8 +30,8 @@ DOSSIERS_AUTORISES = ("backend/src/", "frontend/src/", "ia-module/", "docs/")
 EXTENSIONS_AUTORISEES = {".java", ".jsx", ".js", ".css", ".py", ".md"}
 FICHIERS_INTERDITS = {"application.properties", "pom.xml", "package.json", "package-lock.json",
                       "requirements.txt", "Dockerfile", ".env"}
-MAX_FICHIERS = 6
-BUDGET = int(os.environ.get("AGENT_BUDGET_CARACTERES", "16000"))
+MAX_FICHIERS = 8
+BUDGET = int(os.environ.get("AGENT_BUDGET_CARACTERES", "60000"))
 CORRECTIONS = int(os.environ.get("AGENT_CORRECTIONS", "2"))
 
 SYSTEME = f"""Tu es l'agent de développement de l'équipe CodeVision sur le projet SmartRecruit.
@@ -414,6 +414,11 @@ def main(argv=None):
         return commandes[args.commande](args)
     except (ErreurBoards, ErreurModele, ErreurAgent) as err:
         print(f"::error::{err}")
+        return 1
+    except Exception as err:  # erreur imprévue : message lisible dans GitHub, puis détail technique
+        import traceback
+        traceback.print_exc()
+        print(f"::error::Erreur imprévue de l'agent : {type(err).__name__} : {err}")
         return 1
 
 
