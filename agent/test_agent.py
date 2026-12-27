@@ -127,26 +127,40 @@ def test_refuse_une_user_story_terminee(agent, tmp_path):
 import http.server  # noqa: E402
 import threading  # noqa: E402
 
+import modele_ia  # noqa: E402
 from modele_ia import ErreurModele, ModeleIA  # noqa: E402
 
 
+@pytest.fixture(autouse=True)
+def sans_attente(monkeypatch):
+    """Les tests ne patientent pas entre deux essais."""
+    monkeypatch.setattr(modele_ia.time, "sleep", lambda s: None)
+    monkeypatch.delenv("AGENT_MODELES_SECOURS", raising=False)
+
+
 def _serveur(reponses):
-    """Petit serveur HTTP local qui renvoie les réponses données, dans l'ordre."""
+    """Petit serveur HTTP local qui renvoie les réponses données, dans l'ordre.
+    Une réponse (code, corps, délai) attend « délai » secondes avant de répondre."""
     recues = []
 
     class Gestion(http.server.BaseHTTPRequestHandler):
         def do_POST(self):
             recues.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
-            code, corps = reponses.pop(0)
-            self.send_response(code)
-            self.send_header("Content-Type", "application/json")
-            self.end_headers()
-            self.wfile.write(corps.encode())
+            code, corps, *delai = reponses.pop(0)
+            if delai:
+                threading.Event().wait(delai[0])   # time.sleep est neutralisé par la fixture
+            try:
+                self.send_response(code)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(corps.encode())
+            except OSError:
+                pass
 
         def log_message(self, *args):
             pass
 
-    serveur = http.server.HTTPServer(("127.0.0.1", 0), Gestion)
+    serveur = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Gestion)
     threading.Thread(target=serveur.serve_forever, daemon=True).start()
     return f"http://127.0.0.1:{serveur.server_port}/chat/completions", recues, serveur
 
@@ -160,24 +174,61 @@ def test_client_renvoie_le_json_du_modele():
     try:
         modele = ModeleIA(modele="gemini-test", cle="cle-test", url=url)
         assert modele.demander_json("sys", "util") == {"plan": ["a"]}
-        assert recues[0]["model"] == "gemini-test" and recues[0]["response_format"] == {"type": "json_object"}
+        assert recues[0]["model"] == "gemini-test"
+        assert recues[0]["response_format"] == {"type": "json_object"}
+        assert recues[0]["reasoning_effort"] == "low"
     finally:
         serveur.shutdown()
 
 
-def test_client_reessaie_sans_mode_json_si_refuse():
-    url, recues, serveur = _serveur([(400, '{"error": "response_format not supported"}'), (200, _choix('{"ok": true}'))])
+def test_client_reessaie_sans_les_options_refusees():
+    url, recues, serveur = _serveur([
+        (400, '{"error": {"message": "response_format not supported"}}'),
+        (400, '[{"error": {"status": "INVALID_ARGUMENT", "message": "reasoning_effort is not supported"}}]'),
+        (200, _choix('{"ok": true}')),
+    ])
     try:
         assert ModeleIA(modele="m", cle="c", url=url).demander_json("s", "u") == {"ok": True}
-        assert "response_format" not in recues[1]
+        assert "response_format" not in recues[2] and "reasoning_effort" not in recues[2]
     finally:
         serveur.shutdown()
 
 
-def test_client_message_clair_si_reponse_vide():
-    url, _, serveur = _serveur([(200, "")])
+def test_client_passe_au_modele_de_secours_si_surcharge():
+    surcharge = (503, '[{"error": {"code": 503, "status": "UNAVAILABLE", "message": "The model is overloaded."}}]')
+    url, recues, serveur = _serveur([surcharge, surcharge, surcharge, (200, _choix('{"ok": 1}'))])
     try:
-        with pytest.raises(ErreurModele, match="Réponse inattendue"):
+        modele = ModeleIA(modele="gemini-flash-latest", cle="c", url=url)
+        assert modele.demander_json("s", "u") == {"ok": 1}
+        assert [r["model"] for r in recues] == ["gemini-flash-latest"] * 3 + ["gemini-flash-lite-latest"]
+        assert modele.modele == "gemini-flash-lite-latest"
+    finally:
+        serveur.shutdown()
+
+
+def test_client_reessaie_si_pas_de_reponse(monkeypatch):
+    monkeypatch.setattr(modele_ia, "DELAI_REPONSE", 0.5)
+    url, recues, serveur = _serveur([(200, _choix('{"tard": 1}'), 2), (200, _choix('{"ok": 2}'))])
+    try:
+        assert ModeleIA(modele="m", cle="c", url=url).demander_json("s", "u") == {"ok": 2}
+        assert len(recues) == 2
+    finally:
+        serveur.shutdown()
+
+
+def test_client_modele_introuvable_passe_directement_au_secours():
+    url, recues, serveur = _serveur([(404, '{"error": {"message": "model not found"}}'), (200, _choix('{"ok": 3}'))])
+    try:
+        assert ModeleIA(modele="inconnu", cle="c", url=url).demander_json("s", "u") == {"ok": 3}
+        assert [r["model"] for r in recues] == ["inconnu", "gemini-flash-lite-latest"]
+    finally:
+        serveur.shutdown()
+
+
+def test_client_message_clair_si_aucun_modele_ne_repond():
+    url, _, serveur = _serveur([(200, "")] * 6)
+    try:
+        with pytest.raises(ErreurModele, match="Aucun modèle n'a répondu"):
             ModeleIA(modele="m", cle="c", url=url).demander_json("s", "u")
     finally:
         serveur.shutdown()
