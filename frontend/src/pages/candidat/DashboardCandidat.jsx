@@ -113,7 +113,8 @@ export default function DashboardCandidat() {
     try {
       const resultat = await candidatApi.importerCv(fichier)
       setCv(resultat)
-      setMessageCv(`CV importé et analysé : ${resultat.competencesDetectees.length} compétence(s) détectée(s).`)
+      setMessageCv(`CV importé et analysé : ${resultat.competencesDetectees.length} compétence(s) détectée(s).`
+        + (candidatures.length ? ' Le score de matching de vos candidatures a été mis à jour.' : ''))
     } catch (err) {
       setErreurCv(`L'import a échoué : ${err.message}`)
     } finally {
