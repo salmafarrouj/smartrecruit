@@ -7,6 +7,7 @@ on:
     branches: [main, develop]
   pull_request:
     branches: [main, develop]
+  workflow_dispatch:   # lancée aussi par l'agent sur ses branches agent/AB<id>
 
 jobs:
   backend:
@@ -74,6 +75,9 @@ jobs:
 
       - name: Lancer les tests
         run: pytest -v
+
+      - name: Tester l'agent IA
+        run: python -m pytest ../agent -v
 
   docker:
     name: Construction des images Docker
