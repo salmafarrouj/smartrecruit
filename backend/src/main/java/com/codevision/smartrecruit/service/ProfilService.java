@@ -19,10 +19,13 @@ public class ProfilService {
 
     private final UtilisateurRepository utilisateurs;
     private final CompetenceRepository competences;
+    private final CandidatureService candidatures;
 
-    public ProfilService(UtilisateurRepository utilisateurs, CompetenceRepository competences) {
+    public ProfilService(UtilisateurRepository utilisateurs, CompetenceRepository competences,
+                         CandidatureService candidatures) {
         this.utilisateurs = utilisateurs;
         this.competences = competences;
+        this.candidatures = candidatures;
     }
 
     @Transactional(readOnly = true)
@@ -54,7 +57,12 @@ public class ProfilService {
             recruteur.setTelephone(demande.telephone());
             recruteur.setPoste(demande.poste());
         }
-        return UtilisateurResponse.depuis(utilisateurs.save(utilisateur));
+        Utilisateur enregistre = utilisateurs.save(utilisateur);
+        if (utilisateur instanceof Candidat && demande.competences() != null) {
+            // Les compétences du profil comptent dans le score : on le recalcule
+            candidatures.recalculerScores(enregistre.getId());
+        }
+        return UtilisateurResponse.depuis(enregistre);
     }
 
     private Utilisateur trouver(Long idUtilisateur) {

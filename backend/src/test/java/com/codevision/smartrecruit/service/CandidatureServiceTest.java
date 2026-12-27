@@ -21,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
-/** Tests du sprint 5 : postuler (AB#22), candidatures reçues (AB#23) et statut (AB#24). */
+/** Tests du sprint 5 : postuler (AB#22), candidatures reçues (AB#23), statut (AB#24) et recalcul du score. */
 class CandidatureServiceTest {
 
     private CandidatureRepository candidatures;
@@ -135,5 +135,45 @@ class CandidatureServiceTest {
         CandidatureRecueResponse reponse = service.changerStatut(1L, 1L, StatutCandidature.PRESELECTIONNEE);
 
         assertEquals(StatutCandidature.PRESELECTIONNEE, reponse.statut());
+    }
+
+    @Test
+    void leScoreEstRecalculeApresLImportDUnCv() {
+        // Cas vu en ligne : le candidat a postulé sans compétences (0 %), puis a importé son CV
+        Candidat salma = new Candidat();
+        salma.setId(8L);
+        Offre offreSap = new Offre();
+        offreSap.setId(11L);
+        offreSap.setRecruteur(nadia);
+        offreSap.getCompetencesRequises().add(new Competence("ABAP", null));
+        offreSap.getCompetencesRequises().add(new Competence("Java", null));
+        Candidature ancienne = new Candidature();
+        ancienne.setId(60L);
+        ancienne.setCandidat(salma);
+        ancienne.setOffre(offreSap);
+        Matching zero = new Matching();
+        zero.setScore(0.0);
+        zero.setCompetencesManquantes("ABAP, Java");
+        ancienne.setMatching(zero);
+        when(candidatures.findByCandidatId(8L)).thenReturn(List.of(ancienne));
+
+        CV cv = new CV();
+        cv.setCompetencesDetectees("Java, React, Docker");   // nouveau CV importé
+        salma.setCv(cv);
+        int nombre = service.recalculerScores(8L);
+
+        assertEquals(1, nombre);
+        assertSame(zero, ancienne.getMatching(), "le matching existant est mis à jour, pas remplacé");
+        assertEquals(50.0, ancienne.getMatching().getScore());
+        assertEquals("Java", ancienne.getMatching().getCompetencesCorrespondantes());
+        assertEquals("ABAP", ancienne.getMatching().getCompetencesManquantes());
+        assertNotNull(ancienne.getMatching().getDateCalcul());
+        verify(candidatures).saveAll(List.of(ancienne));
+    }
+
+    @Test
+    void recalculerSansCandidatureNeFaitRien() {
+        when(candidatures.findByCandidatId(7L)).thenReturn(List.of());
+        assertEquals(0, service.recalculerScores(7L));
     }
 }

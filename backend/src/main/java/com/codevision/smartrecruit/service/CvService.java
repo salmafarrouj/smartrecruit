@@ -25,11 +25,13 @@ public class CvService {
     private final CVRepository cvs;
     private final CandidatRepository candidats;
     private final IaService ia;
+    private final CandidatureService candidatures;
 
-    public CvService(CVRepository cvs, CandidatRepository candidats, IaService ia) {
+    public CvService(CVRepository cvs, CandidatRepository candidats, IaService ia, CandidatureService candidatures) {
         this.cvs = cvs;
         this.candidats = candidats;
         this.ia = ia;
+        this.candidatures = candidatures;
     }
 
     @Transactional
@@ -50,7 +52,10 @@ public class CvService {
         cv.setCompetencesDetectees(Listes.versTexte(analyse.competences()));
         cv.setSourceAnalyse(analyse.source());
         candidat.setCv(cv);
-        return CvResponse.depuis(cvs.save(cv));
+        CV enregistre = cvs.save(cv);
+        // Les compétences ont changé : le score des candidatures déjà envoyées est mis à jour
+        candidatures.recalculerScores(candidatId);
+        return CvResponse.depuis(enregistre);
     }
 
     @Transactional(readOnly = true)
